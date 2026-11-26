@@ -142,7 +142,7 @@ tr.fav td { font-weight: 700; }
   <header>
     <div class="eyebrow">Nelson · Long course · updated after race 3, 26 Nov 2026</div>
     <h1>Thursday Night Sea Swim Series 2026-2027</h1>
-    <p class="lede">Long-course results, all finishers (wetsuit and non-wetsuit together). Tick swimmers in either table, or click them on a chart, to highlight them in both views; your ticks are kept in this browser. Until you tick anyone, the median finisher of the latest race is highlighted as a reference.</p>
+    <p class="lede">Long-course results, all finishers (wetsuit and non-wetsuit together). Tick swimmers in either table, or click them on a chart, to highlight them in both views; your ticks are kept in this browser.</p>
     <div class="tabs" role="tablist" aria-label="Views">
       <button type="button" role="tab" id="tab-finish" aria-controls="v-finish" aria-selected="true">Finish curve</button>
       <button type="button" role="tab" id="tab-changes" aria-controls="v-changes" aria-selected="false">Race to race comparison</button>
@@ -217,15 +217,10 @@ const esc = s => String(s).replace(/&/g, "&amp;").replace(/"/g, "&quot;").replac
 const median = arr => { const s = [...arr].sort((a, b) => a - b), m = s.length >> 1; return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; };
 const sign = (v, d = 0) => (v > 0 ? "+" : v < 0 ? "−" : "±") + Math.abs(v).toFixed(d);
 
-// ---------- shared: highlighted swimmers (this browser only). Until a viewer ticks anyone,
-// the median finisher of the latest race is highlighted as a reference point.
-const FAV_KEY = "seaswim-series-highlights";
-const lastRows = [...races[R - 1].rows].sort((a, b) => a.net - b.net);
-const MEDIAN_NAME = lastRows.length ? lastRows[Math.ceil(lastRows.length / 2) - 1].n : null;
-const isMedian = n => n === MEDIAN_NAME && R > 0;
+// ---------- shared: highlighted swimmers (this browser only; nobody is highlighted until the viewer ticks someone)
+const FAV_KEY = "seaswim-series-ticks";
 let favs;
-try { const raw = localStorage.getItem(FAV_KEY); favs = new Set(raw ? JSON.parse(raw) : (MEDIAN_NAME ? [MEDIAN_NAME] : [])); }
-catch (e) { favs = new Set(MEDIAN_NAME ? [MEDIAN_NAME] : []); }
+try { favs = new Set(JSON.parse(localStorage.getItem(FAV_KEY) || "[]")); } catch (e) { favs = new Set(); }
 const saveFavs = () => { try { localStorage.setItem(FAV_KEY, JSON.stringify([...favs])); } catch (e) {} };
 function toggleFav(name, on = !favs.has(name)) { on ? favs.add(name) : favs.delete(name); saveFavs(); fcSyncFavs(); pcSyncFavs(); }
 function clearFavs() { favs.clear(); saveFavs(); fcSyncFavs(); pcSyncFavs(); }
@@ -394,7 +389,7 @@ function fcSyncFavs() {
   const list = fc.rows.filter(r => favs.has(r.n)).sort((a, b) => a.posC - b.posC);
   const away = [...favs].filter(n => !fc.rows.some(r => r.n === n));
   $("fc-fav-note").innerHTML = favs.size
-    ? (list.length ? "Highlighted: " + list.map(r => `${esc(r.n)}${isMedian(r.n) ? ` (median finisher, race ${R})` : ""} place ${r.posC}, ${fmt(r.net)} (${(r.net / fc.medNet * 100).toFixed(1)}% of median)`).join(" · ") : "None of your highlighted swimmers finished this race.") +
+    ? (list.length ? "Highlighted: " + list.map(r => `${esc(r.n)} place ${r.posC}, ${fmt(r.net)} (${(r.net / fc.medNet * 100).toFixed(1)}% of median)`).join(" · ") : "None of your highlighted swimmers finished this race.") +
       (away.length && list.length ? ` · not in this race: ${away.map(esc).join(", ")}` : "") + ` <button type="button" class="fav-clear">Clear</button>`
     : "Tick swimmers in the results table below, or click a point, to highlight them.";
   $("fc-fav-note").querySelector(".fav-clear")?.addEventListener("click", clearFavs);
@@ -561,7 +556,7 @@ function pcSyncFavs() {
   pcRender(); pcTable();
   const list = sws.filter(s => favs.has(s.n));
   $("pc-fav-note").innerHTML = list.length
-    ? "Highlighted: " + list.map(s => `${esc(s.n)}${isMedian(s.n) ? ` (median finisher, race ${R})` : ""} ${s.idx.map(ri => s.e[ri].p).join(" → ")}`).join(" · ") + ` <button type="button" class="fav-clear">Clear</button>`
+    ? "Highlighted: " + list.map(s => `${esc(s.n)} ${s.idx.map(ri => s.e[ri].p).join(" → ")}`).join(" · ") + ` <button type="button" class="fav-clear">Clear</button>`
     : "Tick swimmers in the table below, or click a line, to highlight them.";
   $("pc-fav-note").querySelector(".fav-clear")?.addEventListener("click", clearFavs);
 }
