@@ -55,6 +55,10 @@ h1 { font-family: var(--font-display); font-weight: 700; font-size: clamp(28px, 
 .tabs button[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--accent); }
 .tabs button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 .view { display: grid; gap: 18px; }
+/* grid items default to min-width:auto, so the 860px chart would widen the whole page on phones;
+   let only .chart-scroll / .tbl-scroll scroll sideways */
+.wrap, .view, .panel { grid-template-columns: minmax(0, 1fr); }
+.wrap > *, .view > *, .panel > * { min-width: 0; }
 .view[hidden] { display: none; }
 
 .panel { background: var(--panel); border-radius: 10px; padding: 16px; display: grid; gap: 12px; min-width: 0; }
