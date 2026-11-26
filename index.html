@@ -1,0 +1,595 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Sea Swim Series</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<meta name="robots" content="noindex, nofollow">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Condensed:wght@500;600;700&display=swap">
+<style>
+/* Layout: compact header with two tabs (finish curve per race, place changes across the series).
+   Each tab: one wide chart panel, controls + legend in a row above, table below. Highlighted swimmers are shared. */
+:root {
+  --bg: #f3f6f8;
+  --panel: #ffffff;
+  --ink: #14232e;
+  --ink-2: #4a5c69;
+  --ink-3: #7d8d98;
+  --grid: #e1e7ec;
+  --accent: #0f6b8f;
+  --w-white: #ffffff;
+  --w-white-stroke: #14232e;
+  --w-green: #2a9a55;
+  --w-red: #d23b3b;
+  --mark-stroke: #ffffff;
+  --c-mw: #257de0;
+  --c-mn: #00b894;
+  --c-fw: #d93f86;
+  --c-fn: #f47230;
+  --font-display: "Barlow Condensed", "Arial Narrow", system-ui, sans-serif;
+  --font-body: "Barlow", system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #0d1820; --panel: #13222c; --ink: #e6eef3; --ink-2: #a6b6c1; --ink-3: #74858f; --grid: #22343f;
+  --accent: #5cb8dc; --w-white: #f4f7f9; --w-white-stroke: #f4f7f9; --w-green: #3fbf73; --w-red: #f06262; --mark-stroke: #13222c;
+  --c-mw: #338ced; --c-mn: #00a888; --c-fw: #e24d8b; --c-fn: #e76624; color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #0d1820; --panel: #13222c; --ink: #e6eef3; --ink-2: #a6b6c1; --ink-3: #74858f; --grid: #22343f;
+  --accent: #5cb8dc; --w-white: #f4f7f9; --w-white-stroke: #f4f7f9; --w-green: #3fbf73; --w-red: #f06262; --mark-stroke: #13222c;
+  --c-mw: #338ced; --c-mn: #00a888; --c-fw: #e24d8b; --c-fn: #e76624; color-scheme: dark }
+
+body { background: var(--bg); color: var(--ink); font-family: var(--font-body); font-size: 15px; line-height: 1.45; margin: 0; }
+.wrap { max-width: 1180px; margin: 0 auto; padding-block: 24px 40px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+  display: grid; gap: 18px; }
+header { display: grid; gap: 4px; }
+.eyebrow { font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: var(--ink-3); font-weight: 600; }
+h1 { font-family: var(--font-display); font-weight: 700; font-size: clamp(28px, 4vw, 40px); line-height: 1.05; margin: 0; text-wrap: balance; }
+.lede { color: var(--ink-2); max-width: 75ch; margin: 4px 0 0; }
+.facts { display: flex; flex-wrap: wrap; gap: 8px 22px; font-variant-numeric: tabular-nums; color: var(--ink-2); font-size: 14px; }
+.facts b { color: var(--ink); font-weight: 600; }
+
+.tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--grid); margin-top: 10px; flex-wrap: wrap; }
+.tabs button { font: 700 19px var(--font-display); letter-spacing: .01em; color: var(--ink-3); background: none; border: 0;
+  border-bottom: 3px solid transparent; padding: 8px 14px 7px; margin-bottom: -1px; cursor: pointer; }
+.tabs button[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--accent); }
+.tabs button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.view { display: grid; gap: 18px; }
+.view[hidden] { display: none; }
+
+.panel { background: var(--panel); border-radius: 10px; padding: 16px; display: grid; gap: 12px; min-width: 0; }
+.controls { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 24px; }
+.seg { display: inline-flex; border: 1px solid var(--grid); border-radius: 8px; padding: 3px; gap: 3px; background: var(--bg); }
+.seg button { font: 600 14px var(--font-body); color: var(--ink-2); background: transparent; border: 0; border-radius: 6px; padding: 7px 14px; cursor: pointer; }
+.seg button[aria-pressed="true"] { background: var(--panel); color: var(--ink); box-shadow: 0 1px 2px rgba(0,0,0,.12); }
+.seg button:focus-visible, select:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+label.pick { display: inline-flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 600; color: var(--ink-2); }
+select { font: 600 14px var(--font-body); color: var(--ink); background: var(--bg); border: 1px solid var(--grid); border-radius: 8px; padding: 7px 10px; }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 13px; color: var(--ink-2); align-items: center; }
+.legend .item { display: inline-flex; align-items: center; gap: 6px; }
+.legend .sep { width: 1px; height: 16px; background: var(--grid); }
+.legend svg { overflow: visible; }
+.note { font-size: 13.5px; color: var(--ink-2); margin: 0; max-width: 95ch; }
+.note button { font: 600 13px var(--font-body); color: var(--accent); background: none; border: 0; padding: 0 0 0 6px; cursor: pointer; }
+.note button:focus-visible { outline: 2px solid var(--accent); }
+
+.chart-scroll { overflow-x: auto; }
+svg.chart { display: block; width: 100%; min-width: 860px; height: auto; }
+svg.chart text { font-family: var(--font-body); }
+.axis text { fill: var(--ink-3); font-size: 12px; font-variant-numeric: tabular-nums; }
+.axis-title { fill: var(--ink-2); font-size: 12.5px; font-weight: 600; letter-spacing: .03em; }
+.gridline { stroke: var(--grid); stroke-width: 1; }
+
+/* finish curve */
+.pt { transition: transform .7s cubic-bezier(.4,.1,.2,1); cursor: pointer; }
+.pt .lbl { fill: var(--ink-2); font-size: 9.5px; font-weight: 600; text-anchor: middle; pointer-events: none; }
+.pt.fav .lbl { fill: var(--ink); font-size: 12px; font-weight: 700; paint-order: stroke; stroke: var(--panel); stroke-width: 3px; stroke-linejoin: round; }
+.fmk { transition: transform .2s; }
+.pt.fav .fmk { transform: scale(1.35); }
+.pt:hover .lbl, .pt:focus .lbl { fill: var(--ink); }
+.pt:focus { outline: none; }
+.pt:focus .hit { stroke: var(--accent); stroke-width: 2; }
+.hit { fill: transparent; }
+.dim .pt:not(.hot) { opacity: .25; }
+@media (prefers-reduced-motion: reduce) { .pt { transition: none; } }
+
+/* place changes */
+.col-lbl { fill: var(--ink); font-family: var(--font-display) !important; font-size: 19px; font-weight: 700; }
+.col-sub { fill: var(--ink-3); font-size: 12px; }
+.track { stroke: var(--grid); stroke-width: 2; }
+.seg-line { fill: none; stroke-width: 1.6; stroke-linecap: round; opacity: .8; }
+.seg-line.gap { stroke-dasharray: 4 4; }
+.hitl { fill: none; stroke: transparent; stroke-width: 9; }
+.sw { cursor: pointer; transition: opacity .15s; }
+.sw:focus { outline: none; }
+.sw:focus .seg-line, .sw.hot .seg-line, .sw.fav .seg-line { stroke-width: 3; opacity: 1; }
+.dot { stroke: var(--panel); stroke-width: 1.5; }
+.dot.nws { stroke: var(--ink); stroke-width: 2; }
+.sw.solo { opacity: .55; }
+.mk { transition: transform .15s; }
+.sw.fav .mk, .sw.hot .mk { transform: scale(1.35); }
+.nm { fill: var(--ink); font-size: 12px; font-weight: 700; pointer-events: none; paint-order: stroke; stroke: var(--panel); stroke-width: 3px; stroke-linejoin: round; }
+.dim .sw:not(.hot) { opacity: .18; }
+@media (prefers-reduced-motion: reduce) { .sw, .mk { transition: none; } }
+
+.tip { position: fixed; pointer-events: none; background: var(--panel); color: var(--ink); border: 1px solid var(--grid);
+  border-radius: 8px; padding: 8px 10px; font-size: 13px; box-shadow: 0 4px 14px rgba(0,0,0,.18); font-variant-numeric: tabular-nums;
+  min-width: 190px; z-index: 5; }
+.tip .t { font-weight: 600; font-size: 14px; }
+.tip .row { display: flex; justify-content: space-between; gap: 14px; color: var(--ink-2); }
+.tip .row b { color: var(--ink); font-weight: 600; }
+
+details { background: var(--panel); border-radius: 10px; padding: 12px 16px; }
+summary { cursor: pointer; font-weight: 600; }
+.tbl-scroll { overflow-x: auto; margin-top: 10px; }
+table { border-collapse: collapse; width: 100%; font-size: 13.5px; font-variant-numeric: tabular-nums; }
+th, td { text-align: left; padding: 5px 10px 5px 0; border-bottom: 1px solid var(--grid); white-space: nowrap; }
+th { color: var(--ink-3); font-weight: 600; font-size: 12px; text-transform: uppercase; letter-spacing: .05em; }
+th button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; text-transform: inherit; letter-spacing: inherit; }
+th button:focus-visible { outline: 2px solid var(--accent); }
+td.num, th.num { text-align: right; padding-right: 16px; }
+td.chk { width: 1%; padding-right: 8px; }
+td.chk input { width: 16px; height: 16px; accent-color: var(--accent); cursor: pointer; margin: 0; vertical-align: middle; }
+tr.fav td { font-weight: 700; }
+.foot { font-size: 12.5px; color: var(--ink-3); margin: 0; }
+</style>
+
+<div class="wrap">
+  <header>
+    <div class="eyebrow">Nelson · Long course · updated after race 3, 26 Nov 2026</div>
+    <h1>Thursday Night Sea Swim Series 2026-2027</h1>
+    <p class="lede">Long-course results, all finishers (wetsuit and non-wetsuit together). Tick swimmers in either table, or click them on a chart, to highlight them in both views; your ticks are kept in this browser.</p>
+    <div class="tabs" role="tablist" aria-label="Views">
+      <button type="button" role="tab" id="tab-finish" aria-controls="v-finish" aria-selected="true">Finish curve</button>
+      <button type="button" role="tab" id="tab-changes" aria-controls="v-changes" aria-selected="false">Who moved up, who slipped</button>
+    </div>
+  </header>
+
+  <!-- ================= finish curve ================= -->
+  <div class="view" id="v-finish" role="tabpanel" aria-labelledby="tab-finish">
+    <div class="facts" id="fc-facts"></div>
+    <section class="panel" aria-label="Finish position versus time chart">
+      <div class="controls">
+        <label class="pick">Race <select id="fc-race"></select></label>
+        <div class="seg" role="group" aria-label="Ordering">
+          <button id="fc-actual" type="button" aria-pressed="false">Actual finish order</button>
+          <button id="fc-corrected" type="button" aria-pressed="true">Corrected for start wave</button>
+        </div>
+        <div class="legend" id="fc-legend"></div>
+      </div>
+      <p class="note" id="fc-mode-note"></p>
+      <p class="note" id="fc-fav-note"></p>
+      <div class="chart-scroll"><svg class="chart" id="fc-chart" viewBox="0 0 1100 600" role="img" aria-labelledby="fc-desc"><desc id="fc-desc">Scatter of finish position against time, coloured by start wave.</desc></svg></div>
+    </section>
+    <details open>
+      <summary>Results: tick swimmers to highlight them</summary>
+      <div class="tbl-scroll"><table id="fc-tbl"></table></div>
+    </details>
+    <p class="foot" id="fc-foot"></p>
+  </div>
+
+  <!-- ================= place changes ================= -->
+  <div class="view" id="v-changes" role="tabpanel" aria-labelledby="tab-changes" hidden>
+    <p class="lede" style="margin:0">One column per race, with the winner at the top: a line climbing to the right means the swimmer moved up the field. Colour shows gender and suit (in the later race of each pair). Faded dots with no line are swimmers who did only one race.</p>
+    <div class="facts" id="pc-facts"></div>
+    <section class="panel" aria-label="Finish place by race">
+      <div class="controls">
+        <div class="seg" role="group" aria-label="Position scale">
+          <button id="pc-place" type="button" aria-pressed="true">Finish place</button>
+          <button id="pc-pct" type="button" aria-pressed="false">Percent of field</button>
+        </div>
+        <div class="legend">
+          <span class="item"><svg width="26" height="14" viewBox="-13 -7 26 14" aria-hidden="true"><line x1="-12" x2="12" stroke="var(--c-mw)" stroke-width="2"/><circle r="4.5" fill="var(--c-mw)" stroke="var(--panel)" stroke-width="1.5"/></svg>Male, wetsuit</span>
+          <span class="item"><svg width="26" height="14" viewBox="-13 -7 26 14" aria-hidden="true"><line x1="-12" x2="12" stroke="var(--c-mn)" stroke-width="2"/><circle r="4.5" fill="var(--c-mn)" stroke="var(--ink)" stroke-width="2"/></svg>Male, non-wetsuit</span>
+          <span class="item"><svg width="26" height="14" viewBox="-13 -7 26 14" aria-hidden="true"><line x1="-12" x2="12" stroke="var(--c-fw)" stroke-width="2"/><rect x="-4" y="-4" width="8" height="8" transform="rotate(45)" fill="var(--c-fw)" stroke="var(--panel)" stroke-width="1.5"/></svg>Female, wetsuit</span>
+          <span class="item"><svg width="26" height="14" viewBox="-13 -7 26 14" aria-hidden="true"><line x1="-12" x2="12" stroke="var(--c-fn)" stroke-width="2"/><rect x="-4" y="-4" width="8" height="8" transform="rotate(45)" fill="var(--c-fn)" stroke="var(--ink)" stroke-width="2"/></svg>Female, non-wetsuit</span>
+          <span class="sep"></span>
+          <span class="item"><svg width="26" height="14" viewBox="-13 -7 26 14" aria-hidden="true"><line x1="-12" x2="12" stroke="var(--ink-3)" stroke-width="2" stroke-dasharray="4 4"/></svg>Missed a race in between</span>
+        </div>
+      </div>
+      <p class="note" id="pc-mode-note"></p>
+      <p class="note" id="pc-fav-note"></p>
+      <div class="chart-scroll"><svg class="chart" id="pc-chart" role="img" aria-labelledby="pc-desc"><desc id="pc-desc">Finish place in each race, with lines joining each swimmer's places across races.</desc></svg></div>
+    </section>
+    <details open>
+      <summary>Swimmers: tick to highlight them</summary>
+      <div class="tbl-scroll"><table id="pc-tbl"></table></div>
+    </details>
+    <p class="foot" id="pc-foot"></p>
+  </div>
+</div>
+<div class="tip" id="tip" hidden></div>
+
+<script>
+const DATA = {"races": [{"id": "455016", "date": "12 Nov", "n": 97, "course": 716, "rows": [{"n": "Tegen Stewart", "i": "TS", "g": "F", "ws": true, "a": 17, "w": "white", "net": 608.6, "gun": 608.6, "cat": "16-19"}, {"n": "Phoebe Diamond", "i": "PD", "g": "F", "ws": true, "a": 14, "w": "white", "net": 623.0, "gun": 623.0, "cat": "U16"}, {"n": "Christian Davey", "i": "CD", "g": "M", "ws": true, "a": 29, "w": "white", "net": 633.1, "gun": 633.1, "cat": "20-29"}, {"n": "Sam Trass", "i": "ST", "g": "M", "ws": true, "a": 16, "w": "white", "net": 635.9, "gun": 635.9, "cat": "16-19"}, {"n": "Nia Linyard", "i": "NL", "g": "F", "ws": true, "a": 16, "w": "white", "net": 636.9, "gun": 636.9, "cat": "16-19"}, {"n": "Ardan Warner", "i": "AW", "g": "M", "ws": true, "a": 13, "w": "white", "net": 659.4, "gun": 659.4, "cat": "U16"}, {"n": "Finbar Hansen", "i": "FH", "g": "M", "ws": true, "a": 16, "w": "white", "net": 660.6, "gun": 660.6, "cat": "16-19"}, {"n": "Catherine Taylor", "i": "CT", "g": "F", "ws": true, "a": 15, "w": "white", "net": 662.5, "gun": 662.5, "cat": "U16"}, {"n": "Austen Dean", "i": "AD", "g": "M", "ws": true, "a": 33, "w": "white", "net": 666.2, "gun": 666.2, "cat": "30-39"}, {"n": "James Boocock", "i": "JB", "g": "M", "ws": false, "a": 16, "w": "white", "net": 668.3, "gun": 668.3, "cat": "16-19"}, {"n": "Hamish Neill", "i": "HN", "g": "M", "ws": true, "a": 63, "w": "white", "net": 675.9, "gun": 675.9, "cat": "60-69"}, {"n": "Hadyn Lockie", "i": "HL", "g": "M", "ws": true, "a": 44, "w": "white", "net": 699.7, "gun": 699.7, "cat": "40-49"}, {"n": "Rowan Gardner", "i": "RG", "g": "M", "ws": true, "a": 39, "w": "white", "net": 702.9, "gun": 702.9, "cat": "30-39"}, {"n": "Seonaid Thompson", "i": "ST", "g": "F", "ws": true, "a": 41, "w": "white", "net": 704.8, "gun": 704.8, "cat": "40-49"}, {"n": "Morgan Lumsden", "i": "ML", "g": "M", "ws": true, "a": 37, "w": "white", "net": 706.6, "gun": 706.6, "cat": "30-39"}, {"n": "Matt Pemberton", "i": "MP", "g": "M", "ws": true, "a": 43, "w": "white", "net": 709.5, "gun": 709.5, "cat": "40-49"}, {"n": "Vid Veličkovič", "i": "VV", "g": "M", "ws": true, "a": 33, "w": "white", "net": 720.4, "gun": 720.4, "cat": "30-39"}, {"n": "Jasper Sneddon", "i": "JS", "g": "M", "ws": true, "a": 18, "w": "white", "net": 721.3, "gun": 721.3, "cat": "16-19"}, {"n": "Rob Trass", "i": "RT", "g": "M", "ws": true, "a": 53, "w": "white", "net": 741.6, "gun": 741.6, "cat": "50-59"}, {"n": "James Blacklaws", "i": "JB", "g": "M", "ws": true, "a": 47, "w": "green", "net": 743.9, "gun": 804.8, "cat": "40-49"}, {"n": "Finn Bryant", "i": "FB", "g": "M", "ws": false, "a": 19, "w": "white", "net": 747.2, "gun": 747.2, "cat": "16-19"}, {"n": "Jonathan Linyard", "i": "JL", "g": "M", "ws": true, "a": 54, "w": "white", "net": 749.8, "gun": 749.8, "cat": "50-59"}, {"n": "Keshia Linyard", "i": "KL", "g": "F", "ws": true, "a": 18, "w": "white", "net": 751.2, "gun": 751.2, "cat": "16-19"}, {"n": "Amanda Harvey", "i": "AH", "g": "F", "ws": true, "a": 40, "w": "white", "net": 753.8, "gun": 753.8, "cat": "40-49"}, {"n": "Garth Dawson", "i": "GD", "g": "M", "ws": true, "a": 53, "w": "white", "net": 762.3, "gun": 762.3, "cat": "50-59"}, {"n": "Megan Falloon", "i": "MF", "g": "F", "ws": true, "a": 40, "w": "white", "net": 774.0, "gun": 774.0, "cat": "40-49"}, {"n": "Denis Cooper", "i": "DC", "g": "M", "ws": true, "a": 67, "w": "white", "net": 785.2, "gun": 785.2, "cat": "60-69"}, {"n": "Christina Harris", "i": "CH", "g": "F", "ws": false, "a": 63, "w": "white", "net": 789.2, "gun": 789.2, "cat": "60-69"}, {"n": "Charlotte Taylor", "i": "CT", "g": "F", "ws": true, "a": 17, "w": "white", "net": 794.0, "gun": 794.0, "cat": "16-19"}, {"n": "Kimberly Maclean", "i": "KM", "g": "F", "ws": true, "a": 25, "w": "white", "net": 796.0, "gun": 796.0, "cat": "20-29"}, {"n": "Andrew Collins", "i": "AC", "g": "M", "ws": true, "a": 33, "w": "green", "net": 798.6, "gun": 859.5, "cat": "30-39"}, {"n": "Claire Gaide", "i": "CG", "g": "F", "ws": true, "a": 35, "w": "white", "net": 799.6, "gun": 799.6, "cat": "30-39"}, {"n": "Francesca Harris", "i": "FH", "g": "F", "ws": false, "a": 36, "w": "white", "net": 803.5, "gun": 803.5, "cat": "30-39"}, {"n": "Ben Clark", "i": "BC", "g": "M", "ws": true, "a": 49, "w": "green", "net": 806.4, "gun": 867.3, "cat": "40-49"}, {"n": "Chloe Styles", "i": "CS", "g": "F", "ws": true, "a": 14, "w": "white", "net": 808.7, "gun": 808.7, "cat": "U16"}, {"n": "Riley Kenyon", "i": "RK", "g": "F", "ws": true, "a": 13, "w": "white", "net": 810.4, "gun": 810.4, "cat": "U16"}, {"n": "Francois Swarts", "i": "FS", "g": "M", "ws": true, "a": 38, "w": "white", "net": 818.3, "gun": 818.3, "cat": "30-39"}, {"n": "Gareth Cashin", "i": "GC", "g": "M", "ws": true, "a": 57, "w": "green", "net": 824.7, "gun": 885.6, "cat": "50-59"}, {"n": "Matt Newberry", "i": "MN", "g": "M", "ws": true, "a": 49, "w": "green", "net": 827.2, "gun": 888.1, "cat": "40-49"}, {"n": "Karyn Robertson", "i": "KR", "g": "F", "ws": true, "a": 55, "w": "white", "net": 831.4, "gun": 831.4, "cat": "50-59"}, {"n": "Hugh MacMillan", "i": "HM", "g": "M", "ws": true, "a": 65, "w": "green", "net": 838.9, "gun": 899.8, "cat": "60-69"}, {"n": "Bill Revell", "i": "BR", "g": "M", "ws": true, "a": 70, "w": "white", "net": 841.3, "gun": 841.3, "cat": "70-79"}, {"n": "Nic Moon", "i": "NM", "g": "F", "ws": true, "a": 51, "w": "white", "net": 850.4, "gun": 850.4, "cat": "50-59"}, {"n": "Jason Smith", "i": "JS", "g": "M", "ws": true, "a": 50, "w": "green", "net": 852.4, "gun": 913.3, "cat": "50-59"}, {"n": "Amanda Trass", "i": "AT", "g": "F", "ws": true, "a": 50, "w": "green", "net": 853.6, "gun": 914.5, "cat": "50-59"}, {"n": "Wayne Leighton", "i": "WL", "g": "M", "ws": true, "a": 66, "w": "green", "net": 855.3, "gun": 916.2, "cat": "60-69"}, {"n": "Fraser Hill", "i": "FH", "g": "M", "ws": true, "a": 54, "w": "white", "net": 856.4, "gun": 856.4, "cat": "50-59"}, {"n": "Jessica Bryant", "i": "JB", "g": "F", "ws": true, "a": 49, "w": "green", "net": 857.9, "gun": 918.8, "cat": "40-49"}, {"n": "Marion McNeilly", "i": "MM", "g": "F", "ws": true, "a": 51, "w": "green", "net": 864.8, "gun": 925.7, "cat": "50-59"}, {"n": "Nevin Price", "i": "NP", "g": "M", "ws": true, "a": 54, "w": "green", "net": 882.6, "gun": 943.5, "cat": "50-59"}, {"n": "Sierra Thomas", "i": "ST", "g": "F", "ws": true, "a": 23, "w": "white", "net": 882.8, "gun": 882.8, "cat": "20-29"}, {"n": "Tom Davies", "i": "TD", "g": "M", "ws": false, "a": 41, "w": "green", "net": 888.9, "gun": 949.8, "cat": "40-49"}, {"n": "Monty Chadderton", "i": "MC", "g": "M", "ws": false, "a": 15, "w": "white", "net": 889.4, "gun": 889.4, "cat": "U16"}, {"n": "Charlotte James", "i": "CJ", "g": "F", "ws": true, "a": 23, "w": "green", "net": 895.1, "gun": 956.0, "cat": "20-29"}, {"n": "Rob Boomer", "i": "RB", "g": "M", "ws": true, "a": 47, "w": "green", "net": 924.5, "gun": 985.4, "cat": "40-49"}, {"n": "Steve Malthus", "i": "SM", "g": "M", "ws": false, "a": 68, "w": "green", "net": 931.1, "gun": 992.0, "cat": "60-69"}, {"n": "Bronwyn Morrissey", "i": "BM", "g": "F", "ws": true, "a": 42, "w": "red", "net": 957.8, "gun": 1077.5, "cat": "40-49"}, {"n": "Patrick Avery", "i": "PA", "g": "M", "ws": true, "a": 47, "w": "green", "net": 958.1, "gun": 1019.0, "cat": "40-49"}, {"n": "Altan Ní Mhurchú", "i": "AM", "g": "F", "ws": false, "a": 27, "w": "green", "net": 973.8, "gun": 1034.7, "cat": "20-29"}, {"n": "Audrey Farreyre", "i": "AF", "g": "F", "ws": true, "a": 44, "w": "green", "net": 978.7, "gun": 1039.6, "cat": "40-49"}, {"n": "Glenn Roberts", "i": "GR", "g": "M", "ws": true, "a": 71, "w": "red", "net": 981.3, "gun": 1101.0, "cat": "70-79"}, {"n": "Paul Thornton", "i": "PT", "g": "M", "ws": true, "a": 67, "w": "red", "net": 981.7, "gun": 1101.4, "cat": "60-69"}, {"n": "Eileen Searle", "i": "ES", "g": "F", "ws": true, "a": 65, "w": "green", "net": 1009.8, "gun": 1070.7, "cat": "60-69"}, {"n": "Joshua Preston", "i": "JP", "g": "M", "ws": true, "a": 29, "w": "red", "net": 1011.8, "gun": 1131.5, "cat": "20-29"}, {"n": "Rodney Hansen", "i": "RH", "g": "M", "ws": false, "a": 58, "w": "red", "net": 1015.6, "gun": 1135.3, "cat": "50-59"}, {"n": "Simon Tuohy", "i": "ST", "g": "M", "ws": false, "a": 44, "w": "red", "net": 1048.2, "gun": 1167.9, "cat": "40-49"}, {"n": "Saralinda MacMillan", "i": "SM", "g": "F", "ws": true, "a": 62, "w": "green", "net": 1055.7, "gun": 1116.6, "cat": "60-69"}, {"n": "Jarod Spencer", "i": "JS", "g": "M", "ws": true, "a": 50, "w": "white", "net": 1064.6, "gun": 1064.6, "cat": "50-59"}, {"n": "Derek Eaton", "i": "DE", "g": "M", "ws": true, "a": 85, "w": "green", "net": 1065.7, "gun": 1126.6, "cat": "80+"}, {"n": "Stephanie Gray", "i": "SG", "g": "F", "ws": true, "a": 49, "w": "red", "net": 1070.3, "gun": 1190.0, "cat": "40-49"}, {"n": "Annemieke Lewis", "i": "AL", "g": "F", "ws": true, "a": 55, "w": "green", "net": 1081.6, "gun": 1142.5, "cat": "50-59"}, {"n": "Stephen Taylor", "i": "ST", "g": "M", "ws": true, "a": 58, "w": "green", "net": 1086.0, "gun": 1146.9, "cat": "50-59"}, {"n": "Benjamin Knight", "i": "BK", "g": "M", "ws": false, "a": 49, "w": "green", "net": 1104.8, "gun": 1165.7, "cat": "40-49"}, {"n": "Jill Bann", "i": "JB", "g": "F", "ws": true, "a": 70, "w": "red", "net": 1151.6, "gun": 1271.3, "cat": "70-79"}, {"n": "Emma McFarlane", "i": "EM", "g": "F", "ws": true, "a": 31, "w": "red", "net": 1156.7, "gun": 1276.4, "cat": "30-39"}, {"n": "Olly Powell", "i": "OP", "g": "M", "ws": true, "a": 49, "w": "green", "net": 1160.7, "gun": 1221.6, "cat": "40-49"}, {"n": "Anne Harwood", "i": "AH", "g": "F", "ws": true, "a": 72, "w": "red", "net": 1173.6, "gun": 1293.3, "cat": "70-79"}, {"n": "Merlin Parkel", "i": "MP", "g": "F", "ws": true, "a": 36, "w": "red", "net": 1186.5, "gun": 1306.2, "cat": "30-39"}, {"n": "Tricia Sloan", "i": "TS", "g": "F", "ws": false, "a": 60, "w": "red", "net": 1191.4, "gun": 1311.1, "cat": "60-69"}, {"n": "Stuart Hague", "i": "SH", "g": "M", "ws": true, "a": 68, "w": "green", "net": 1199.5, "gun": 1260.4, "cat": "60-69"}, {"n": "Bruno Brosnan", "i": "BB", "g": "M", "ws": false, "a": 53, "w": "red", "net": 1202.1, "gun": 1321.8, "cat": "50-59"}, {"n": "Graham Elder", "i": "GE", "g": "M", "ws": true, "a": 80, "w": "red", "net": 1208.8, "gun": 1328.5, "cat": "80+"}, {"n": "Pamela Olmedo-Rojas", "i": "PO", "g": "F", "ws": false, "a": 34, "w": "red", "net": 1214.8, "gun": 1334.5, "cat": "30-39"}, {"n": "Duncan Nicol", "i": "DN", "g": "M", "ws": true, "a": 35, "w": "red", "net": 1218.1, "gun": 1337.8, "cat": "30-39"}, {"n": "Leanne Macdonald", "i": "LM", "g": "F", "ws": true, "a": 49, "w": "red", "net": 1234.7, "gun": 1354.4, "cat": "40-49"}, {"n": "Martin Nichols", "i": "MN", "g": "M", "ws": false, "a": 56, "w": "red", "net": 1241.2, "gun": 1360.9, "cat": "50-59"}, {"n": "Jim Kerse", "i": "JK", "g": "M", "ws": true, "a": 78, "w": "red", "net": 1248.9, "gun": 1368.6, "cat": "70-79"}, {"n": "Karen Nancarrow", "i": "KN", "g": "F", "ws": false, "a": 69, "w": "green", "net": 1252.0, "gun": 1312.9, "cat": "60-69"}, {"n": "Kay McPherson", "i": "KM", "g": "F", "ws": true, "a": 62, "w": "green", "net": 1253.9, "gun": 1314.8, "cat": "60-69"}, {"n": "Peter Thomas", "i": "PT", "g": "M", "ws": false, "a": 72, "w": "red", "net": 1266.0, "gun": 1385.7, "cat": "70-79"}, {"n": "Jax Greening", "i": "JG", "g": "F", "ws": true, "a": 68, "w": "red", "net": 1319.1, "gun": 1438.8, "cat": "60-69"}, {"n": "Fiona Hockey", "i": "FH", "g": "F", "ws": true, "a": 62, "w": "red", "net": 1369.5, "gun": 1489.2, "cat": "60-69"}, {"n": "Erin O'Connor", "i": "EO", "g": "F", "ws": true, "a": 50, "w": "red", "net": 1418.9, "gun": 1538.6, "cat": "50-59"}, {"n": "Kay Stansbury", "i": "KS", "g": "F", "ws": true, "a": 49, "w": "red", "net": 1420.8, "gun": 1540.5, "cat": "40-49"}, {"n": "Rob Cant", "i": "RC", "g": "M", "ws": true, "a": 63, "w": "red", "net": 1422.6, "gun": 1542.3, "cat": "60-69"}, {"n": "Paula Meer", "i": "PM", "g": "F", "ws": true, "a": 54, "w": "red", "net": 1445.2, "gun": 1564.9, "cat": "50-59"}, {"n": "Lesley Stevens", "i": "LS", "g": "F", "ws": true, "a": 74, "w": "red", "net": 1452.2, "gun": 1571.9, "cat": "70-79"}], "dnf": 8, "waveOffsets": {"white": 0.0, "green": 60.9, "red": 119.7}}, {"id": "455682", "date": "19 Nov", "n": 105, "course": 860, "rows": [{"n": "Tegen Stewart", "i": "TS", "g": "F", "ws": true, "a": 17, "w": "white", "net": 733.6, "gun": 733.6, "cat": "16-19"}, {"n": "Phoebe Diamond", "i": "PD", "g": "F", "ws": true, "a": 14, "w": "white", "net": 735.3, "gun": 735.3, "cat": "U16"}, {"n": "Mia Pugh", "i": "MP", "g": "F", "ws": true, "a": 25, "w": "white", "net": 737.9, "gun": 737.9, "cat": "20-29"}, {"n": "Eddie Swain", "i": "ES", "g": "M", "ws": true, "a": 20, "w": "white", "net": 758.1, "gun": 758.1, "cat": "20-29"}, {"n": "Nia Linyard", "i": "NL", "g": "F", "ws": true, "a": 16, "w": "white", "net": 766.5, "gun": 766.5, "cat": "16-19"}, {"n": "Terry Bone", "i": "TB", "g": "M", "ws": true, "a": 54, "w": "white", "net": 768.0, "gun": 768.0, "cat": "50-59"}, {"n": "Austen Dean", "i": "AD", "g": "M", "ws": true, "a": 33, "w": "white", "net": 769.5, "gun": 769.5, "cat": "30-39"}, {"n": "Sam Trass", "i": "ST", "g": "M", "ws": true, "a": 16, "w": "white", "net": 777.1, "gun": 777.1, "cat": "16-19"}, {"n": "Catherine Taylor", "i": "CT", "g": "F", "ws": true, "a": 15, "w": "white", "net": 778.8, "gun": 778.8, "cat": "U16"}, {"n": "Finbar Hansen", "i": "FH", "g": "M", "ws": true, "a": 16, "w": "white", "net": 782.0, "gun": 782.0, "cat": "16-19"}, {"n": "Vid Veličkovič", "i": "VV", "g": "M", "ws": true, "a": 33, "w": "white", "net": 787.1, "gun": 787.1, "cat": "30-39"}, {"n": "Hamish Neill", "i": "HN", "g": "M", "ws": true, "a": 63, "w": "white", "net": 790.9, "gun": 790.9, "cat": "60-69"}, {"n": "James Boocock", "i": "JB", "g": "M", "ws": false, "a": 16, "w": "white", "net": 820.4, "gun": 820.4, "cat": "16-19"}, {"n": "Hadyn Lockie", "i": "HL", "g": "M", "ws": true, "a": 44, "w": "white", "net": 826.8, "gun": 826.8, "cat": "40-49"}, {"n": "Fraser Hill", "i": "FH", "g": "M", "ws": true, "a": 54, "w": "white", "net": 837.1, "gun": 837.1, "cat": "50-59"}, {"n": "Rowan Gardner", "i": "RG", "g": "M", "ws": true, "a": 39, "w": "white", "net": 839.7, "gun": 839.7, "cat": "30-39"}, {"n": "Keshia Linyard", "i": "KL", "g": "F", "ws": true, "a": 18, "w": "white", "net": 864.4, "gun": 864.4, "cat": "16-19"}, {"n": "James Blacklaws", "i": "JB", "g": "M", "ws": true, "a": 47, "w": "white", "net": 872.7, "gun": 872.7, "cat": "40-49"}, {"n": "Morgan Lumsden", "i": "ML", "g": "M", "ws": true, "a": 37, "w": "white", "net": 874.6, "gun": 874.6, "cat": "30-39"}, {"n": "Rob Trass", "i": "RT", "g": "M", "ws": true, "a": 53, "w": "white", "net": 875.6, "gun": 875.6, "cat": "50-59"}, {"n": "Jonathan Linyard", "i": "JL", "g": "M", "ws": true, "a": 54, "w": "white", "net": 876.5, "gun": 876.5, "cat": "50-59"}, {"n": "Charlotte Taylor", "i": "CT", "g": "F", "ws": true, "a": 17, "w": "white", "net": 889.9, "gun": 889.9, "cat": "16-19"}, {"n": "Amanda Harvey", "i": "AH", "g": "F", "ws": true, "a": 40, "w": "white", "net": 894.5, "gun": 894.5, "cat": "40-49"}, {"n": "Christina Harris", "i": "CH", "g": "F", "ws": true, "a": 63, "w": "white", "net": 896.9, "gun": 896.9, "cat": "60-69"}, {"n": "Hazel Hunt", "i": "HH", "g": "F", "ws": true, "a": 16, "w": "white", "net": 898.6, "gun": 898.6, "cat": "16-19"}, {"n": "Mitchell Lamb", "i": "ML", "g": "M", "ws": false, "a": 27, "w": "white", "net": 902.2, "gun": 902.2, "cat": "20-29"}, {"n": "Chloe Styles", "i": "CS", "g": "F", "ws": true, "a": 14, "w": "white", "net": 906.3, "gun": 906.3, "cat": "U16"}, {"n": "Megan Falloon", "i": "MF", "g": "F", "ws": true, "a": 40, "w": "white", "net": 907.3, "gun": 907.3, "cat": "40-49"}, {"n": "Kyan Munnerley", "i": "KM", "g": "M", "ws": true, "a": 12, "w": "white", "net": 908.5, "gun": 908.5, "cat": "U16"}, {"n": "Kimberly Maclean", "i": "KM", "g": "F", "ws": true, "a": 25, "w": "white", "net": 910.3, "gun": 910.3, "cat": "20-29"}, {"n": "Jessica Gallagher", "i": "JG", "g": "F", "ws": true, "a": 20, "w": "white", "net": 922.6, "gun": 922.6, "cat": "20-29"}, {"n": "Riley Kenyon", "i": "RK", "g": "F", "ws": true, "a": 13, "w": "white", "net": 925.3, "gun": 925.3, "cat": "U16"}, {"n": "Claire Gaide", "i": "CG", "g": "F", "ws": true, "a": 35, "w": "white", "net": 931.0, "gun": 931.0, "cat": "30-39"}, {"n": "Francois Swarts", "i": "FS", "g": "M", "ws": true, "a": 38, "w": "white", "net": 933.0, "gun": 933.0, "cat": "30-39"}, {"n": "Garth Dawson", "i": "GD", "g": "M", "ws": true, "a": 53, "w": "white", "net": 934.5, "gun": 934.5, "cat": "50-59"}, {"n": "Louis Olsen", "i": "LO", "g": "M", "ws": false, "a": 41, "w": "white", "net": 937.2, "gun": 937.2, "cat": "40-49"}, {"n": "Francesca Harris", "i": "FH", "g": "F", "ws": false, "a": 36, "w": "white", "net": 942.6, "gun": 942.6, "cat": "30-39"}, {"n": "Karyn Robertson", "i": "KR", "g": "F", "ws": true, "a": 55, "w": "white", "net": 944.4, "gun": 944.4, "cat": "50-59"}, {"n": "Wendy Healey", "i": "WH", "g": "F", "ws": false, "a": 52, "w": "white", "net": 948.5, "gun": 948.5, "cat": "50-59"}, {"n": "Ben Van Dyke", "i": "BD", "g": "M", "ws": true, "a": 76, "w": "white", "net": 972.6, "gun": 972.6, "cat": "70-79"}, {"n": "Matt Newberry", "i": "MN", "g": "M", "ws": true, "a": 49, "w": "green", "net": 985.9, "gun": 1049.4, "cat": "40-49"}, {"n": "Ben Clark", "i": "BC", "g": "M", "ws": true, "a": 49, "w": "green", "net": 988.0, "gun": 1051.5, "cat": "40-49"}, {"n": "Monty Chadderton", "i": "MC", "g": "M", "ws": false, "a": 15, "w": "white", "net": 995.3, "gun": 995.3, "cat": "U16"}, {"n": "Sierra Thomas", "i": "ST", "g": "F", "ws": true, "a": 23, "w": "white", "net": 1018.2, "gun": 1018.2, "cat": "20-29"}, {"n": "Marion McNeilly", "i": "MM", "g": "F", "ws": true, "a": 51, "w": "green", "net": 1035.8, "gun": 1099.3, "cat": "50-59"}, {"n": "Bill Revell", "i": "BR", "g": "M", "ws": true, "a": 70, "w": "white", "net": 1036.9, "gun": 1036.9, "cat": "70-79"}, {"n": "Hugh MacMillan", "i": "HM", "g": "M", "ws": true, "a": 65, "w": "green", "net": 1040.0, "gun": 1103.5, "cat": "60-69"}, {"n": "Jason Smith", "i": "JS", "g": "M", "ws": true, "a": 50, "w": "green", "net": 1044.8, "gun": 1108.3, "cat": "50-59"}, {"n": "Wayne Leighton", "i": "WL", "g": "M", "ws": true, "a": 66, "w": "green", "net": 1047.4, "gun": 1110.9, "cat": "60-69"}, {"n": "Charlotte James", "i": "CJ", "g": "F", "ws": true, "a": 23, "w": "green", "net": 1052.4, "gun": 1115.9, "cat": "20-29"}, {"n": "Dean Boote", "i": "DB", "g": "M", "ws": true, "a": 31, "w": "white", "net": 1056.7, "gun": 1056.7, "cat": "30-39"}, {"n": "Amanda Trass", "i": "AT", "g": "F", "ws": true, "a": 50, "w": "green", "net": 1062.2, "gun": 1125.7, "cat": "50-59"}, {"n": "Glenn Clyne", "i": "GC", "g": "M", "ws": true, "a": 71, "w": "green", "net": 1063.7, "gun": 1127.2, "cat": "70-79"}, {"n": "Stuart Hebberd", "i": "SH", "g": "M", "ws": true, "a": 78, "w": "green", "net": 1075.1, "gun": 1138.6, "cat": "70-79"}, {"n": "Nevin Price", "i": "NP", "g": "M", "ws": true, "a": 54, "w": "green", "net": 1078.0, "gun": 1141.5, "cat": "50-59"}, {"n": "Rob Boomer", "i": "RB", "g": "M", "ws": true, "a": 47, "w": "green", "net": 1079.9, "gun": 1143.4, "cat": "40-49"}, {"n": "Tom Davies", "i": "TD", "g": "M", "ws": false, "a": 41, "w": "green", "net": 1083.1, "gun": 1146.6, "cat": "40-49"}, {"n": "Rodney Hansen", "i": "RH", "g": "M", "ws": false, "a": 58, "w": "green", "net": 1098.5, "gun": 1162.0, "cat": "50-59"}, {"n": "Elisabeth Inge Kircher", "i": "EK", "g": "F", "ws": false, "a": 16, "w": "green", "net": 1101.3, "gun": 1164.8, "cat": "16-19"}, {"n": "Steve Malthus", "i": "SM", "g": "M", "ws": false, "a": 68, "w": "green", "net": 1116.9, "gun": 1180.4, "cat": "60-69"}, {"n": "Audrey Farreyre", "i": "AF", "g": "F", "ws": true, "a": 44, "w": "green", "net": 1126.0, "gun": 1189.5, "cat": "40-49"}, {"n": "Graham Shaw", "i": "GS", "g": "M", "ws": true, "a": 62, "w": "green", "net": 1138.8, "gun": 1202.3, "cat": "60-69"}, {"n": "Mark Skatrud", "i": "MS", "g": "M", "ws": true, "a": 71, "w": "green", "net": 1143.9, "gun": 1207.4, "cat": "70-79"}, {"n": "Eileen Searle", "i": "ES", "g": "F", "ws": true, "a": 65, "w": "green", "net": 1159.3, "gun": 1222.8, "cat": "60-69"}, {"n": "Benjamin Knight", "i": "BK", "g": "M", "ws": false, "a": 49, "w": "green", "net": 1168.2, "gun": 1231.7, "cat": "40-49"}, {"n": "Geoff Lart", "i": "GL", "g": "M", "ws": false, "a": 63, "w": "green", "net": 1173.3, "gun": 1236.8, "cat": "60-69"}, {"n": "Dave Taylor", "i": "DT", "g": "M", "ws": true, "a": 52, "w": "red", "net": 1174.1, "gun": 1294.5, "cat": "50-59"}, {"n": "Derek Eaton", "i": "DE", "g": "M", "ws": true, "a": 85, "w": "green", "net": 1185.7, "gun": 1249.2, "cat": "80+"}, {"n": "Altan Ní Mhurchú", "i": "AM", "g": "F", "ws": false, "a": 27, "w": "green", "net": 1188.9, "gun": 1252.4, "cat": "20-29"}, {"n": "Sean Trengrove", "i": "ST", "g": "M", "ws": true, "a": 68, "w": "red", "net": 1235.6, "gun": 1356.0, "cat": "60-69"}, {"n": "Saralinda MacMillan", "i": "SM", "g": "F", "ws": true, "a": 62, "w": "green", "net": 1244.0, "gun": 1307.5, "cat": "60-69"}, {"n": "Stephen Taylor", "i": "ST", "g": "M", "ws": true, "a": 58, "w": "green", "net": 1250.0, "gun": 1313.5, "cat": "50-59"}, {"n": "Natalie Gallagher", "i": "NG", "g": "F", "ws": true, "a": 53, "w": "green", "net": 1256.0, "gun": 1319.5, "cat": "50-59"}, {"n": "Simon Tuohy", "i": "ST", "g": "M", "ws": false, "a": 44, "w": "red", "net": 1257.3, "gun": 1377.7, "cat": "40-49"}, {"n": "Lauren Somerville", "i": "LS", "g": "F", "ws": true, "a": 63, "w": "red", "net": 1304.9, "gun": 1425.3, "cat": "60-69"}, {"n": "Andrew Simcock", "i": "AS", "g": "M", "ws": true, "a": 59, "w": "red", "net": 1310.7, "gun": 1431.1, "cat": "50-59"}, {"n": "Paige Riddell-Phillips", "i": "PR", "g": "F", "ws": false, "a": 45, "w": "red", "net": 1316.1, "gun": 1436.5, "cat": "40-49"}, {"n": "Tricia Sloan", "i": "TS", "g": "F", "ws": false, "a": 60, "w": "red", "net": 1319.5, "gun": 1439.9, "cat": "60-69"}, {"n": "Daniel Leaper", "i": "DL", "g": "M", "ws": false, "a": 26, "w": "red", "net": 1347.5, "gun": 1467.9, "cat": "20-29"}, {"n": "Anne Harwood", "i": "AH", "g": "F", "ws": true, "a": 72, "w": "red", "net": 1354.8, "gun": 1475.2, "cat": "70-79"}, {"n": "Maria Agudelo", "i": "MA", "g": "F", "ws": false, "a": 31, "w": "red", "net": 1358.6, "gun": 1479.0, "cat": "30-39"}, {"n": "Jill Bann", "i": "JB", "g": "F", "ws": true, "a": 70, "w": "red", "net": 1365.1, "gun": 1485.5, "cat": "70-79"}, {"n": "Aline Niederberger", "i": "AN", "g": "F", "ws": false, "a": 17, "w": "green", "net": 1379.8, "gun": 1443.3, "cat": "16-19"}, {"n": "Pamela Olmedo-Rojas", "i": "PO", "g": "F", "ws": false, "a": 34, "w": "red", "net": 1392.3, "gun": 1512.7, "cat": "30-39"}, {"n": "Duncan Nicol", "i": "DN", "g": "M", "ws": true, "a": 35, "w": "red", "net": 1392.7, "gun": 1513.1, "cat": "30-39"}, {"n": "Graham Elder", "i": "GE", "g": "M", "ws": true, "a": 80, "w": "red", "net": 1424.4, "gun": 1544.8, "cat": "80+"}, {"n": "Karen Nancarrow", "i": "KN", "g": "F", "ws": false, "a": 69, "w": "green", "net": 1437.2, "gun": 1500.7, "cat": "60-69"}, {"n": "Martin Nichols", "i": "MN", "g": "M", "ws": false, "a": 56, "w": "red", "net": 1437.7, "gun": 1558.1, "cat": "50-59"}, {"n": "Kay McPherson", "i": "KM", "g": "F", "ws": true, "a": 62, "w": "green", "net": 1441.6, "gun": 1505.1, "cat": "60-69"}, {"n": "Tony Lindbom", "i": "TL", "g": "M", "ws": true, "a": 56, "w": "red", "net": 1451.3, "gun": 1571.7, "cat": "50-59"}, {"n": "Jim Kerse", "i": "JK", "g": "M", "ws": true, "a": 78, "w": "red", "net": 1452.9, "gun": 1573.3, "cat": "70-79"}, {"n": "Peter Thomas", "i": "PT", "g": "M", "ws": false, "a": 72, "w": "red", "net": 1454.3, "gun": 1574.7, "cat": "70-79"}, {"n": "Leanne Macdonald", "i": "LM", "g": "F", "ws": true, "a": 49, "w": "red", "net": 1463.5, "gun": 1583.9, "cat": "40-49"}, {"n": "Jax Greening", "i": "JG", "g": "F", "ws": true, "a": 68, "w": "red", "net": 1466.4, "gun": 1586.8, "cat": "60-69"}, {"n": "Eric Wylde", "i": "EW", "g": "M", "ws": true, "a": 65, "w": "red", "net": 1469.1, "gun": 1589.5, "cat": "60-69"}, {"n": "Fiona Hockey", "i": "FH", "g": "F", "ws": true, "a": 62, "w": "red", "net": 1474.2, "gun": 1594.6, "cat": "60-69"}, {"n": "Stephanie Gray", "i": "SG", "g": "F", "ws": false, "a": 49, "w": "red", "net": 1477.2, "gun": 1597.6, "cat": "40-49"}, {"n": "Merlin Parkel", "i": "MP", "g": "F", "ws": true, "a": 36, "w": "red", "net": 1479.4, "gun": 1599.8, "cat": "30-39"}, {"n": "Paula Meer", "i": "PM", "g": "F", "ws": true, "a": 54, "w": "red", "net": 1512.8, "gun": 1633.2, "cat": "50-59"}, {"n": "Thomas Young", "i": "TY", "g": "M", "ws": true, "a": 67, "w": "red", "net": 1532.0, "gun": 1652.4, "cat": "60-69"}, {"n": "Kay Stansbury", "i": "KS", "g": "F", "ws": true, "a": 49, "w": "red", "net": 1537.2, "gun": 1657.6, "cat": "40-49"}, {"n": "Rob Cant", "i": "RC", "g": "M", "ws": true, "a": 63, "w": "red", "net": 1561.0, "gun": 1681.4, "cat": "60-69"}, {"n": "Andy Herbert", "i": "AH", "g": "M", "ws": true, "a": 67, "w": "red", "net": 1582.8, "gun": 1703.2, "cat": "60-69"}, {"n": "Lesley Stevens", "i": "LS", "g": "F", "ws": true, "a": 74, "w": "red", "net": 1635.1, "gun": 1755.5, "cat": "70-79"}, {"n": "Erin O'Connor", "i": "EO", "g": "F", "ws": true, "a": 50, "w": "red", "net": 1647.6, "gun": 1768.0, "cat": "50-59"}], "dnf": 7, "waveOffsets": {"white": 0.0, "green": 63.5, "red": 120.4}}, {"id": "456352", "date": "26 Nov", "n": 96, "course": 989, "rows": [{"n": "Alexis Lherieau", "i": "AL", "g": "M", "ws": true, "a": 26, "w": "white", "net": 792.2, "gun": 792.2, "cat": "20-29"}, {"n": "Eddie Swain", "i": "ES", "g": "M", "ws": true, "a": 20, "w": "white", "net": 814.8, "gun": 814.8, "cat": "20-29"}, {"n": "Tegen Stewart", "i": "TS", "g": "F", "ws": true, "a": 17, "w": "white", "net": 826.3, "gun": 826.3, "cat": "16-19"}, {"n": "Sam Trass", "i": "ST", "g": "M", "ws": true, "a": 16, "w": "white", "net": 839.8, "gun": 839.8, "cat": "16-19"}, {"n": "Phoebe Diamond", "i": "PD", "g": "F", "ws": true, "a": 14, "w": "white", "net": 843.4, "gun": 843.4, "cat": "U16"}, {"n": "Mia Pugh", "i": "MP", "g": "F", "ws": true, "a": 25, "w": "white", "net": 846.7, "gun": 846.7, "cat": "20-29"}, {"n": "Terry Bone", "i": "TB", "g": "M", "ws": true, "a": 54, "w": "white", "net": 849.2, "gun": 849.2, "cat": "50-59"}, {"n": "Nia Linyard", "i": "NL", "g": "F", "ws": true, "a": 16, "w": "white", "net": 857.5, "gun": 857.5, "cat": "16-19"}, {"n": "Vid Veličkovič", "i": "VV", "g": "M", "ws": true, "a": 33, "w": "white", "net": 866.4, "gun": 866.4, "cat": "30-39"}, {"n": "Ardan Warner", "i": "AW", "g": "M", "ws": true, "a": 13, "w": "white", "net": 880.8, "gun": 880.8, "cat": "U16"}, {"n": "Finbar Hansen", "i": "FH", "g": "M", "ws": true, "a": 16, "w": "white", "net": 896.7, "gun": 896.7, "cat": "16-19"}, {"n": "James Boocock", "i": "JB", "g": "M", "ws": false, "a": 16, "w": "white", "net": 908.7, "gun": 908.7, "cat": "16-19"}, {"n": "Catherine Taylor", "i": "CT", "g": "F", "ws": true, "a": 15, "w": "white", "net": 916.6, "gun": 916.6, "cat": "U16"}, {"n": "Hadyn Lockie", "i": "HL", "g": "M", "ws": true, "a": 44, "w": "white", "net": 921.7, "gun": 921.7, "cat": "40-49"}, {"n": "Fraser Hill", "i": "FH", "g": "M", "ws": true, "a": 54, "w": "white", "net": 939.3, "gun": 939.3, "cat": "50-59"}, {"n": "Seonaid Thompson", "i": "ST", "g": "F", "ws": true, "a": 41, "w": "white", "net": 944.7, "gun": 944.7, "cat": "40-49"}, {"n": "Morgan Lumsden", "i": "ML", "g": "M", "ws": true, "a": 37, "w": "white", "net": 987.1, "gun": 987.1, "cat": "30-39"}, {"n": "Christina Harris", "i": "CH", "g": "F", "ws": true, "a": 63, "w": "white", "net": 988.0, "gun": 988.0, "cat": "60-69"}, {"n": "Jonathan Linyard", "i": "JL", "g": "M", "ws": true, "a": 54, "w": "white", "net": 990.2, "gun": 990.2, "cat": "50-59"}, {"n": "Ben Van Dyke", "i": "BD", "g": "M", "ws": true, "a": 76, "w": "white", "net": 991.1, "gun": 991.1, "cat": "70-79"}, {"n": "Amanda Harvey", "i": "AH", "g": "F", "ws": true, "a": 40, "w": "white", "net": 1014.2, "gun": 1014.2, "cat": "40-49"}, {"n": "Jasper Sneddon", "i": "JS", "g": "M", "ws": true, "a": 18, "w": "white", "net": 1035.1, "gun": 1035.1, "cat": "16-19"}, {"n": "Megan Falloon", "i": "MF", "g": "F", "ws": true, "a": 40, "w": "white", "net": 1036.5, "gun": 1036.5, "cat": "40-49"}, {"n": "Charlotte Taylor", "i": "CT", "g": "F", "ws": true, "a": 17, "w": "white", "net": 1038.8, "gun": 1038.8, "cat": "16-19"}, {"n": "Francesca Harris", "i": "FH", "g": "F", "ws": false, "a": 36, "w": "white", "net": 1040.5, "gun": 1040.5, "cat": "30-39"}, {"n": "Chloe Styles", "i": "CS", "g": "F", "ws": true, "a": 14, "w": "white", "net": 1041.9, "gun": 1041.9, "cat": "U16"}, {"n": "Kyan Munnerley", "i": "KM", "g": "M", "ws": true, "a": 12, "w": "white", "net": 1046.3, "gun": 1046.3, "cat": "U16"}, {"n": "Louis Olsen", "i": "LO", "g": "M", "ws": false, "a": 41, "w": "white", "net": 1050.2, "gun": 1050.2, "cat": "40-49"}, {"n": "Karyn Robertson", "i": "KR", "g": "F", "ws": true, "a": 55, "w": "white", "net": 1051.9, "gun": 1051.9, "cat": "50-59"}, {"n": "Garth Dawson", "i": "GD", "g": "M", "ws": true, "a": 53, "w": "white", "net": 1053.4, "gun": 1053.4, "cat": "50-59"}, {"n": "Matt Newberry", "i": "MN", "g": "M", "ws": true, "a": 49, "w": "green", "net": 1070.5, "gun": 1132.7, "cat": "40-49"}, {"n": "Ben Clark", "i": "BC", "g": "M", "ws": true, "a": 49, "w": "white", "net": 1073.6, "gun": 1073.6, "cat": "40-49"}, {"n": "Wendy Healey", "i": "WH", "g": "F", "ws": false, "a": 52, "w": "white", "net": 1077.2, "gun": 1077.2, "cat": "50-59"}, {"n": "Isaac Millson", "i": "IM", "g": "M", "ws": true, "a": 28, "w": "green", "net": 1077.7, "gun": 1139.9, "cat": "20-29"}, {"n": "Sierra Thomas", "i": "ST", "g": "F", "ws": true, "a": 23, "w": "white", "net": 1097.0, "gun": 1097.0, "cat": "20-29"}, {"n": "Bill Revell", "i": "BR", "g": "M", "ws": true, "a": 70, "w": "green", "net": 1121.2, "gun": 1183.4, "cat": "70-79"}, {"n": "Marion McNeilly", "i": "MM", "g": "F", "ws": true, "a": 51, "w": "green", "net": 1134.6, "gun": 1196.8, "cat": "50-59"}, {"n": "Glenn Clyne", "i": "GC", "g": "M", "ws": true, "a": 71, "w": "green", "net": 1156.2, "gun": 1218.4, "cat": "70-79"}, {"n": "Wayne Leighton", "i": "WL", "g": "M", "ws": true, "a": 66, "w": "green", "net": 1160.4, "gun": 1222.6, "cat": "60-69"}, {"n": "Jessica Bryant", "i": "JB", "g": "F", "ws": true, "a": 49, "w": "green", "net": 1163.1, "gun": 1225.3, "cat": "40-49"}, {"n": "Hugh MacMillan", "i": "HM", "g": "M", "ws": true, "a": 65, "w": "green", "net": 1168.0, "gun": 1230.2, "cat": "60-69"}, {"n": "Jason Smith", "i": "JS", "g": "M", "ws": true, "a": 50, "w": "green", "net": 1171.9, "gun": 1234.1, "cat": "50-59"}, {"n": "Charlotte James", "i": "CJ", "g": "F", "ws": true, "a": 23, "w": "green", "net": 1180.4, "gun": 1242.6, "cat": "20-29"}, {"n": "Tom Davies", "i": "TD", "g": "M", "ws": false, "a": 41, "w": "green", "net": 1184.7, "gun": 1246.9, "cat": "40-49"}, {"n": "Steve Malthus", "i": "SM", "g": "M", "ws": false, "a": 68, "w": "green", "net": 1186.8, "gun": 1249.0, "cat": "60-69"}, {"n": "Benjamin Knight", "i": "BK", "g": "M", "ws": false, "a": 49, "w": "green", "net": 1188.8, "gun": 1251.0, "cat": "40-49"}, {"n": "Steve Bryant", "i": "SB", "g": "M", "ws": false, "a": 54, "w": "green", "net": 1189.6, "gun": 1251.8, "cat": "50-59"}, {"n": "Jarod Spencer", "i": "JS", "g": "M", "ws": true, "a": 50, "w": "green", "net": 1191.2, "gun": 1253.4, "cat": "50-59"}, {"n": "Nevin Price", "i": "NP", "g": "M", "ws": true, "a": 54, "w": "green", "net": 1192.3, "gun": 1254.5, "cat": "50-59"}, {"n": "Marina Buonocore", "i": "MB", "g": "F", "ws": true, "a": 60, "w": "green", "net": 1202.8, "gun": 1265.0, "cat": "60-69"}, {"n": "Rob Boomer", "i": "RB", "g": "M", "ws": true, "a": 47, "w": "green", "net": 1204.8, "gun": 1267.0, "cat": "40-49"}, {"n": "Kate Kempthorne", "i": "KK", "g": "F", "ws": false, "a": 33, "w": "green", "net": 1241.0, "gun": 1303.2, "cat": "30-39"}, {"n": "Dave Taylor", "i": "DT", "g": "M", "ws": true, "a": 52, "w": "red", "net": 1262.7, "gun": 1382.3, "cat": "50-59"}, {"n": "Rodney Hansen", "i": "RH", "g": "M", "ws": false, "a": 58, "w": "green", "net": 1266.0, "gun": 1328.2, "cat": "50-59"}, {"n": "Olly Powell", "i": "OP", "g": "M", "ws": true, "a": 49, "w": "green", "net": 1273.9, "gun": 1336.1, "cat": "40-49"}, {"n": "Audrey Farreyre", "i": "AF", "g": "F", "ws": true, "a": 44, "w": "green", "net": 1277.2, "gun": 1339.4, "cat": "40-49"}, {"n": "Geoff Lart", "i": "GL", "g": "M", "ws": false, "a": 63, "w": "green", "net": 1279.5, "gun": 1341.7, "cat": "60-69"}, {"n": "Patrick Avery", "i": "PA", "g": "M", "ws": true, "a": 47, "w": "green", "net": 1282.7, "gun": 1344.9, "cat": "40-49"}, {"n": "Eileen Searle", "i": "ES", "g": "F", "ws": true, "a": 65, "w": "green", "net": 1299.4, "gun": 1361.6, "cat": "60-69"}, {"n": "Glenn Roberts", "i": "GR", "g": "M", "ws": true, "a": 71, "w": "red", "net": 1302.4, "gun": 1422.0, "cat": "70-79"}, {"n": "Sean Trengrove", "i": "ST", "g": "M", "ws": true, "a": 68, "w": "red", "net": 1304.9, "gun": 1424.5, "cat": "60-69"}, {"n": "Derek Eaton", "i": "DE", "g": "M", "ws": true, "a": 85, "w": "green", "net": 1316.4, "gun": 1378.6, "cat": "80+"}, {"n": "Tony Munnerley", "i": "TM", "g": "M", "ws": true, "a": 57, "w": "white", "net": 1325.4, "gun": 1325.4, "cat": "50-59"}, {"n": "Pete Marshall", "i": "PM", "g": "M", "ws": true, "a": 52, "w": "green", "net": 1339.7, "gun": 1401.9, "cat": "50-59"}, {"n": "Altan Ní Mhurchú", "i": "AM", "g": "F", "ws": false, "a": 27, "w": "green", "net": 1345.8, "gun": 1408.0, "cat": "20-29"}, {"n": "Saralinda MacMillan", "i": "SM", "g": "F", "ws": true, "a": 62, "w": "green", "net": 1366.8, "gun": 1429.0, "cat": "60-69"}, {"n": "Simon Tuohy", "i": "ST", "g": "M", "ws": false, "a": 44, "w": "red", "net": 1380.5, "gun": 1500.1, "cat": "40-49"}, {"n": "Paul Thornton", "i": "PT", "g": "M", "ws": true, "a": 67, "w": "red", "net": 1389.3, "gun": 1508.9, "cat": "60-69"}, {"n": "Stephen Taylor", "i": "ST", "g": "M", "ws": true, "a": 58, "w": "green", "net": 1406.8, "gun": 1469.0, "cat": "50-59"}, {"n": "Annemieke Lewis", "i": "AL", "g": "F", "ws": true, "a": 55, "w": "green", "net": 1408.0, "gun": 1470.2, "cat": "50-59"}, {"n": "Libby Malthus", "i": "LM", "g": "F", "ws": true, "a": 29, "w": "green", "net": 1409.6, "gun": 1471.8, "cat": "20-29"}, {"n": "Maria Agudelo", "i": "MA", "g": "F", "ws": false, "a": 31, "w": "red", "net": 1435.3, "gun": 1554.9, "cat": "30-39"}, {"n": "Anne Harwood", "i": "AH", "g": "F", "ws": true, "a": 72, "w": "red", "net": 1443.6, "gun": 1563.2, "cat": "70-79"}, {"n": "Tricia Sloan", "i": "TS", "g": "F", "ws": false, "a": 60, "w": "red", "net": 1460.8, "gun": 1580.4, "cat": "60-69"}, {"n": "Jill Bann", "i": "JB", "g": "F", "ws": true, "a": 70, "w": "red", "net": 1469.2, "gun": 1588.8, "cat": "70-79"}, {"n": "Liz Cadwallader", "i": "LC", "g": "F", "ws": true, "a": 68, "w": "red", "net": 1504.1, "gun": 1623.7, "cat": "60-69"}, {"n": "Pamela Olmedo-Rojas", "i": "PO", "g": "F", "ws": false, "a": 34, "w": "red", "net": 1506.1, "gun": 1625.7, "cat": "30-39"}, {"n": "Duncan Nicol", "i": "DN", "g": "M", "ws": true, "a": 35, "w": "red", "net": 1507.5, "gun": 1627.1, "cat": "30-39"}, {"n": "Martin Nichols", "i": "MN", "g": "M", "ws": false, "a": 56, "w": "red", "net": 1541.3, "gun": 1660.9, "cat": "50-59"}, {"n": "Graeme Sellars", "i": "GS", "g": "M", "ws": true, "a": 69, "w": "green", "net": 1542.5, "gun": 1604.7, "cat": "60-69"}, {"n": "Peter Thomas", "i": "PT", "g": "M", "ws": false, "a": 72, "w": "red", "net": 1553.1, "gun": 1672.7, "cat": "70-79"}, {"n": "Jim Kerse", "i": "JK", "g": "M", "ws": true, "a": 78, "w": "red", "net": 1569.9, "gun": 1689.5, "cat": "70-79"}, {"n": "Stuart Hague", "i": "SH", "g": "M", "ws": true, "a": 68, "w": "green", "net": 1582.1, "gun": 1644.3, "cat": "60-69"}, {"n": "Leanne Macdonald", "i": "LM", "g": "F", "ws": true, "a": 49, "w": "red", "net": 1603.1, "gun": 1722.7, "cat": "40-49"}, {"n": "Tony Lindbom", "i": "TL", "g": "M", "ws": true, "a": 56, "w": "red", "net": 1646.3, "gun": 1765.9, "cat": "50-59"}, {"n": "Karen Bruce", "i": "KB", "g": "F", "ws": true, "a": 58, "w": "red", "net": 1651.3, "gun": 1770.9, "cat": "50-59"}, {"n": "Merlin Parkel", "i": "MP", "g": "F", "ws": true, "a": 36, "w": "red", "net": 1668.1, "gun": 1787.7, "cat": "30-39"}, {"n": "Kay McPherson", "i": "KM", "g": "F", "ws": true, "a": 62, "w": "green", "net": 1672.4, "gun": 1734.6, "cat": "60-69"}, {"n": "Fiona Hockey", "i": "FH", "g": "F", "ws": true, "a": 62, "w": "red", "net": 1686.2, "gun": 1805.8, "cat": "60-69"}, {"n": "Jax Greening", "i": "JG", "g": "F", "ws": true, "a": 68, "w": "red", "net": 1687.1, "gun": 1806.7, "cat": "60-69"}, {"n": "Fiona Young", "i": "FY", "g": "F", "ws": true, "a": 63, "w": "red", "net": 1717.8, "gun": 1837.4, "cat": "60-69"}, {"n": "Thomas Young", "i": "TY", "g": "M", "ws": true, "a": 67, "w": "red", "net": 1728.0, "gun": 1847.6, "cat": "60-69"}, {"n": "Paula Meer", "i": "PM", "g": "F", "ws": true, "a": 54, "w": "red", "net": 1730.7, "gun": 1850.3, "cat": "50-59"}, {"n": "Andy Herbert", "i": "AH", "g": "M", "ws": true, "a": 67, "w": "red", "net": 1737.5, "gun": 1857.1, "cat": "60-69"}, {"n": "Rob Cant", "i": "RC", "g": "M", "ws": true, "a": 63, "w": "red", "net": 1743.1, "gun": 1862.7, "cat": "60-69"}, {"n": "Erin O'Connor", "i": "EO", "g": "F", "ws": true, "a": 50, "w": "red", "net": 1900.5, "gun": 2020.1, "cat": "50-59"}], "dnf": 5, "waveOffsets": {"white": 0.0, "green": 62.2, "red": 119.6}}], "swimmers": [{"n": "Tegen Stewart", "g": "F", "e": {"0": {"p": 1, "t": 608.6, "ws": true, "w": "white"}, "1": {"p": 1, "t": 733.6, "ws": true, "w": "white"}, "2": {"p": 3, "t": 826.3, "ws": true, "w": "white"}}}, {"n": "Phoebe Diamond", "g": "F", "e": {"0": {"p": 2, "t": 623.0, "ws": true, "w": "white"}, "1": {"p": 2, "t": 735.3, "ws": true, "w": "white"}, "2": {"p": 5, "t": 843.4, "ws": true, "w": "white"}}}, {"n": "Christian Davey", "g": "M", "e": {"0": {"p": 3, "t": 633.1, "ws": true, "w": "white"}}}, {"n": "Sam Trass", "g": "M", "e": {"0": {"p": 4, "t": 635.9, "ws": true, "w": "white"}, "1": {"p": 8, "t": 777.1, "ws": true, "w": "white"}, "2": {"p": 4, "t": 839.8, "ws": true, "w": "white"}}}, {"n": "Nia Linyard", "g": "F", "e": {"0": {"p": 5, "t": 636.9, "ws": true, "w": "white"}, "1": {"p": 5, "t": 766.5, "ws": true, "w": "white"}, "2": {"p": 8, "t": 857.5, "ws": true, "w": "white"}}}, {"n": "Ardan Warner", "g": "M", "e": {"0": {"p": 6, "t": 659.4, "ws": true, "w": "white"}, "2": {"p": 10, "t": 880.8, "ws": true, "w": "white"}}}, {"n": "Finbar Hansen", "g": "M", "e": {"0": {"p": 7, "t": 660.6, "ws": true, "w": "white"}, "1": {"p": 10, "t": 782.0, "ws": true, "w": "white"}, "2": {"p": 11, "t": 896.7, "ws": true, "w": "white"}}}, {"n": "Catherine Taylor", "g": "F", "e": {"0": {"p": 8, "t": 662.5, "ws": true, "w": "white"}, "1": {"p": 9, "t": 778.8, "ws": true, "w": "white"}, "2": {"p": 13, "t": 916.6, "ws": true, "w": "white"}}}, {"n": "Austen Dean", "g": "M", "e": {"0": {"p": 9, "t": 666.2, "ws": true, "w": "white"}, "1": {"p": 7, "t": 769.5, "ws": true, "w": "white"}}}, {"n": "James Boocock", "g": "M", "e": {"0": {"p": 10, "t": 668.3, "ws": false, "w": "white"}, "1": {"p": 13, "t": 820.4, "ws": false, "w": "white"}, "2": {"p": 12, "t": 908.7, "ws": false, "w": "white"}}}, {"n": "Hamish Neill", "g": "M", "e": {"0": {"p": 11, "t": 675.9, "ws": true, "w": "white"}, "1": {"p": 12, "t": 790.9, "ws": true, "w": "white"}}}, {"n": "Hadyn Lockie", "g": "M", "e": {"0": {"p": 12, "t": 699.7, "ws": true, "w": "white"}, "1": {"p": 14, "t": 826.8, "ws": true, "w": "white"}, "2": {"p": 14, "t": 921.7, "ws": true, "w": "white"}}}, {"n": "Rowan Gardner", "g": "M", "e": {"0": {"p": 13, "t": 702.9, "ws": true, "w": "white"}, "1": {"p": 16, "t": 839.7, "ws": true, "w": "white"}}}, {"n": "Seonaid Thompson", "g": "F", "e": {"0": {"p": 14, "t": 704.8, "ws": true, "w": "white"}, "2": {"p": 16, "t": 944.7, "ws": true, "w": "white"}}}, {"n": "Morgan Lumsden", "g": "M", "e": {"0": {"p": 15, "t": 706.6, "ws": true, "w": "white"}, "1": {"p": 19, "t": 874.6, "ws": true, "w": "white"}, "2": {"p": 17, "t": 987.1, "ws": true, "w": "white"}}}, {"n": "Matt Pemberton", "g": "M", "e": {"0": {"p": 16, "t": 709.5, "ws": true, "w": "white"}}}, {"n": "Vid Veličkovič", "g": "M", "e": {"0": {"p": 17, "t": 720.4, "ws": true, "w": "white"}, "1": {"p": 11, "t": 787.1, "ws": true, "w": "white"}, "2": {"p": 9, "t": 866.4, "ws": true, "w": "white"}}}, {"n": "Jasper Sneddon", "g": "M", "e": {"0": {"p": 18, "t": 721.3, "ws": true, "w": "white"}, "2": {"p": 22, "t": 1035.1, "ws": true, "w": "white"}}}, {"n": "Rob Trass", "g": "M", "e": {"0": {"p": 19, "t": 741.6, "ws": true, "w": "white"}, "1": {"p": 20, "t": 875.6, "ws": true, "w": "white"}}}, {"n": "James Blacklaws", "g": "M", "e": {"0": {"p": 20, "t": 743.9, "ws": true, "w": "green"}, "1": {"p": 18, "t": 872.7, "ws": true, "w": "white"}}}, {"n": "Finn Bryant", "g": "M", "e": {"0": {"p": 21, "t": 747.2, "ws": false, "w": "white"}}}, {"n": "Jonathan Linyard", "g": "M", "e": {"0": {"p": 22, "t": 749.8, "ws": true, "w": "white"}, "1": {"p": 21, "t": 876.5, "ws": true, "w": "white"}, "2": {"p": 19, "t": 990.2, "ws": true, "w": "white"}}}, {"n": "Keshia Linyard", "g": "F", "e": {"0": {"p": 23, "t": 751.2, "ws": true, "w": "white"}, "1": {"p": 17, "t": 864.4, "ws": true, "w": "white"}}}, {"n": "Amanda Harvey", "g": "F", "e": {"0": {"p": 24, "t": 753.8, "ws": true, "w": "white"}, "1": {"p": 23, "t": 894.5, "ws": true, "w": "white"}, "2": {"p": 21, "t": 1014.2, "ws": true, "w": "white"}}}, {"n": "Garth Dawson", "g": "M", "e": {"0": {"p": 25, "t": 762.3, "ws": true, "w": "white"}, "1": {"p": 35, "t": 934.5, "ws": true, "w": "white"}, "2": {"p": 30, "t": 1053.4, "ws": true, "w": "white"}}}, {"n": "Megan Falloon", "g": "F", "e": {"0": {"p": 26, "t": 774.0, "ws": true, "w": "white"}, "1": {"p": 28, "t": 907.3, "ws": true, "w": "white"}, "2": {"p": 23, "t": 1036.5, "ws": true, "w": "white"}}}, {"n": "Denis Cooper", "g": "M", "e": {"0": {"p": 27, "t": 785.2, "ws": true, "w": "white"}}}, {"n": "Christina Harris", "g": "F", "e": {"0": {"p": 28, "t": 789.2, "ws": false, "w": "white"}, "1": {"p": 24, "t": 896.9, "ws": true, "w": "white"}, "2": {"p": 18, "t": 988.0, "ws": true, "w": "white"}}}, {"n": "Charlotte Taylor", "g": "F", "e": {"0": {"p": 29, "t": 794.0, "ws": true, "w": "white"}, "1": {"p": 22, "t": 889.9, "ws": true, "w": "white"}, "2": {"p": 24, "t": 1038.8, "ws": true, "w": "white"}}}, {"n": "Kimberly Maclean", "g": "F", "e": {"0": {"p": 30, "t": 796.0, "ws": true, "w": "white"}, "1": {"p": 30, "t": 910.3, "ws": true, "w": "white"}}}, {"n": "Andrew Collins", "g": "M", "e": {"0": {"p": 31, "t": 798.6, "ws": true, "w": "green"}}}, {"n": "Claire Gaide", "g": "F", "e": {"0": {"p": 32, "t": 799.6, "ws": true, "w": "white"}, "1": {"p": 33, "t": 931.0, "ws": true, "w": "white"}}}, {"n": "Francesca Harris", "g": "F", "e": {"0": {"p": 33, "t": 803.5, "ws": false, "w": "white"}, "1": {"p": 37, "t": 942.6, "ws": false, "w": "white"}, "2": {"p": 25, "t": 1040.5, "ws": false, "w": "white"}}}, {"n": "Ben Clark", "g": "M", "e": {"0": {"p": 34, "t": 806.4, "ws": true, "w": "green"}, "1": {"p": 42, "t": 988.0, "ws": true, "w": "green"}, "2": {"p": 32, "t": 1073.6, "ws": true, "w": "white"}}}, {"n": "Chloe Styles", "g": "F", "e": {"0": {"p": 35, "t": 808.7, "ws": true, "w": "white"}, "1": {"p": 27, "t": 906.3, "ws": true, "w": "white"}, "2": {"p": 26, "t": 1041.9, "ws": true, "w": "white"}}}, {"n": "Riley Kenyon", "g": "F", "e": {"0": {"p": 36, "t": 810.4, "ws": true, "w": "white"}, "1": {"p": 32, "t": 925.3, "ws": true, "w": "white"}}}, {"n": "Francois Swarts", "g": "M", "e": {"0": {"p": 37, "t": 818.3, "ws": true, "w": "white"}, "1": {"p": 34, "t": 933.0, "ws": true, "w": "white"}}}, {"n": "Gareth Cashin", "g": "M", "e": {"0": {"p": 38, "t": 824.7, "ws": true, "w": "green"}}}, {"n": "Matt Newberry", "g": "M", "e": {"0": {"p": 39, "t": 827.2, "ws": true, "w": "green"}, "1": {"p": 41, "t": 985.9, "ws": true, "w": "green"}, "2": {"p": 31, "t": 1070.5, "ws": true, "w": "green"}}}, {"n": "Karyn Robertson", "g": "F", "e": {"0": {"p": 40, "t": 831.4, "ws": true, "w": "white"}, "1": {"p": 38, "t": 944.4, "ws": true, "w": "white"}, "2": {"p": 29, "t": 1051.9, "ws": true, "w": "white"}}}, {"n": "Hugh MacMillan", "g": "M", "e": {"0": {"p": 41, "t": 838.9, "ws": true, "w": "green"}, "1": {"p": 47, "t": 1040.0, "ws": true, "w": "green"}, "2": {"p": 41, "t": 1168.0, "ws": true, "w": "green"}}}, {"n": "Bill Revell", "g": "M", "e": {"0": {"p": 42, "t": 841.3, "ws": true, "w": "white"}, "1": {"p": 46, "t": 1036.9, "ws": true, "w": "white"}, "2": {"p": 36, "t": 1121.2, "ws": true, "w": "green"}}}, {"n": "Nic Moon", "g": "F", "e": {"0": {"p": 43, "t": 850.4, "ws": true, "w": "white"}}}, {"n": "Jason Smith", "g": "M", "e": {"0": {"p": 44, "t": 852.4, "ws": true, "w": "green"}, "1": {"p": 48, "t": 1044.8, "ws": true, "w": "green"}, "2": {"p": 42, "t": 1171.9, "ws": true, "w": "green"}}}, {"n": "Amanda Trass", "g": "F", "e": {"0": {"p": 45, "t": 853.6, "ws": true, "w": "green"}, "1": {"p": 52, "t": 1062.2, "ws": true, "w": "green"}}}, {"n": "Wayne Leighton", "g": "M", "e": {"0": {"p": 46, "t": 855.3, "ws": true, "w": "green"}, "1": {"p": 49, "t": 1047.4, "ws": true, "w": "green"}, "2": {"p": 39, "t": 1160.4, "ws": true, "w": "green"}}}, {"n": "Fraser Hill", "g": "M", "e": {"0": {"p": 47, "t": 856.4, "ws": true, "w": "white"}, "1": {"p": 15, "t": 837.1, "ws": true, "w": "white"}, "2": {"p": 15, "t": 939.3, "ws": true, "w": "white"}}}, {"n": "Jessica Bryant", "g": "F", "e": {"0": {"p": 48, "t": 857.9, "ws": true, "w": "green"}, "2": {"p": 40, "t": 1163.1, "ws": true, "w": "green"}}}, {"n": "Marion McNeilly", "g": "F", "e": {"0": {"p": 49, "t": 864.8, "ws": true, "w": "green"}, "1": {"p": 45, "t": 1035.8, "ws": true, "w": "green"}, "2": {"p": 37, "t": 1134.6, "ws": true, "w": "green"}}}, {"n": "Nevin Price", "g": "M", "e": {"0": {"p": 50, "t": 882.6, "ws": true, "w": "green"}, "1": {"p": 55, "t": 1078.0, "ws": true, "w": "green"}, "2": {"p": 49, "t": 1192.3, "ws": true, "w": "green"}}}, {"n": "Sierra Thomas", "g": "F", "e": {"0": {"p": 51, "t": 882.8, "ws": true, "w": "white"}, "1": {"p": 44, "t": 1018.2, "ws": true, "w": "white"}, "2": {"p": 35, "t": 1097.0, "ws": true, "w": "white"}}}, {"n": "Tom Davies", "g": "M", "e": {"0": {"p": 52, "t": 888.9, "ws": false, "w": "green"}, "1": {"p": 57, "t": 1083.1, "ws": false, "w": "green"}, "2": {"p": 44, "t": 1184.7, "ws": false, "w": "green"}}}, {"n": "Monty Chadderton", "g": "M", "e": {"0": {"p": 53, "t": 889.4, "ws": false, "w": "white"}, "1": {"p": 43, "t": 995.3, "ws": false, "w": "white"}}}, {"n": "Charlotte James", "g": "F", "e": {"0": {"p": 54, "t": 895.1, "ws": true, "w": "green"}, "1": {"p": 50, "t": 1052.4, "ws": true, "w": "green"}, "2": {"p": 43, "t": 1180.4, "ws": true, "w": "green"}}}, {"n": "Rob Boomer", "g": "M", "e": {"0": {"p": 55, "t": 924.5, "ws": true, "w": "green"}, "1": {"p": 56, "t": 1079.9, "ws": true, "w": "green"}, "2": {"p": 51, "t": 1204.8, "ws": true, "w": "green"}}}, {"n": "Steve Malthus", "g": "M", "e": {"0": {"p": 56, "t": 931.1, "ws": false, "w": "green"}, "1": {"p": 60, "t": 1116.9, "ws": false, "w": "green"}, "2": {"p": 45, "t": 1186.8, "ws": false, "w": "green"}}}, {"n": "Bronwyn Morrissey", "g": "F", "e": {"0": {"p": 57, "t": 957.8, "ws": true, "w": "red"}}}, {"n": "Patrick Avery", "g": "M", "e": {"0": {"p": 58, "t": 958.1, "ws": true, "w": "green"}, "2": {"p": 58, "t": 1282.7, "ws": true, "w": "green"}}}, {"n": "Altan Ní Mhurchú", "g": "F", "e": {"0": {"p": 59, "t": 973.8, "ws": false, "w": "green"}, "1": {"p": 69, "t": 1188.9, "ws": false, "w": "green"}, "2": {"p": 65, "t": 1345.8, "ws": false, "w": "green"}}}, {"n": "Audrey Farreyre", "g": "F", "e": {"0": {"p": 60, "t": 978.7, "ws": true, "w": "green"}, "1": {"p": 61, "t": 1126.0, "ws": true, "w": "green"}, "2": {"p": 56, "t": 1277.2, "ws": true, "w": "green"}}}, {"n": "Glenn Roberts", "g": "M", "e": {"0": {"p": 61, "t": 981.3, "ws": true, "w": "red"}, "2": {"p": 60, "t": 1302.4, "ws": true, "w": "red"}}}, {"n": "Paul Thornton", "g": "M", "e": {"0": {"p": 62, "t": 981.7, "ws": true, "w": "red"}, "2": {"p": 68, "t": 1389.3, "ws": true, "w": "red"}}}, {"n": "Eileen Searle", "g": "F", "e": {"0": {"p": 63, "t": 1009.8, "ws": true, "w": "green"}, "1": {"p": 64, "t": 1159.3, "ws": true, "w": "green"}, "2": {"p": 59, "t": 1299.4, "ws": true, "w": "green"}}}, {"n": "Joshua Preston", "g": "M", "e": {"0": {"p": 64, "t": 1011.8, "ws": true, "w": "red"}}}, {"n": "Rodney Hansen", "g": "M", "e": {"0": {"p": 65, "t": 1015.6, "ws": false, "w": "red"}, "1": {"p": 58, "t": 1098.5, "ws": false, "w": "green"}, "2": {"p": 54, "t": 1266.0, "ws": false, "w": "green"}}}, {"n": "Simon Tuohy", "g": "M", "e": {"0": {"p": 66, "t": 1048.2, "ws": false, "w": "red"}, "1": {"p": 74, "t": 1257.3, "ws": false, "w": "red"}, "2": {"p": 67, "t": 1380.5, "ws": false, "w": "red"}}}, {"n": "Saralinda MacMillan", "g": "F", "e": {"0": {"p": 67, "t": 1055.7, "ws": true, "w": "green"}, "1": {"p": 71, "t": 1244.0, "ws": true, "w": "green"}, "2": {"p": 66, "t": 1366.8, "ws": true, "w": "green"}}}, {"n": "Jarod Spencer", "g": "M", "e": {"0": {"p": 68, "t": 1064.6, "ws": true, "w": "white"}, "2": {"p": 48, "t": 1191.2, "ws": true, "w": "green"}}}, {"n": "Derek Eaton", "g": "M", "e": {"0": {"p": 69, "t": 1065.7, "ws": true, "w": "green"}, "1": {"p": 68, "t": 1185.7, "ws": true, "w": "green"}, "2": {"p": 62, "t": 1316.4, "ws": true, "w": "green"}}}, {"n": "Stephanie Gray", "g": "F", "e": {"0": {"p": 70, "t": 1070.3, "ws": true, "w": "red"}, "1": {"p": 97, "t": 1477.2, "ws": false, "w": "red"}}}, {"n": "Annemieke Lewis", "g": "F", "e": {"0": {"p": 71, "t": 1081.6, "ws": true, "w": "green"}, "2": {"p": 70, "t": 1408.0, "ws": true, "w": "green"}}}, {"n": "Stephen Taylor", "g": "M", "e": {"0": {"p": 72, "t": 1086.0, "ws": true, "w": "green"}, "1": {"p": 72, "t": 1250.0, "ws": true, "w": "green"}, "2": {"p": 69, "t": 1406.8, "ws": true, "w": "green"}}}, {"n": "Benjamin Knight", "g": "M", "e": {"0": {"p": 73, "t": 1104.8, "ws": false, "w": "green"}, "1": {"p": 65, "t": 1168.2, "ws": false, "w": "green"}, "2": {"p": 46, "t": 1188.8, "ws": false, "w": "green"}}}, {"n": "Jill Bann", "g": "F", "e": {"0": {"p": 74, "t": 1151.6, "ws": true, "w": "red"}, "1": {"p": 82, "t": 1365.1, "ws": true, "w": "red"}, "2": {"p": 75, "t": 1469.2, "ws": true, "w": "red"}}}, {"n": "Emma McFarlane", "g": "F", "e": {"0": {"p": 75, "t": 1156.7, "ws": true, "w": "red"}}}, {"n": "Olly Powell", "g": "M", "e": {"0": {"p": 76, "t": 1160.7, "ws": true, "w": "green"}, "2": {"p": 55, "t": 1273.9, "ws": true, "w": "green"}}}, {"n": "Anne Harwood", "g": "F", "e": {"0": {"p": 77, "t": 1173.6, "ws": true, "w": "red"}, "1": {"p": 80, "t": 1354.8, "ws": true, "w": "red"}, "2": {"p": 73, "t": 1443.6, "ws": true, "w": "red"}}}, {"n": "Merlin Parkel", "g": "F", "e": {"0": {"p": 78, "t": 1186.5, "ws": true, "w": "red"}, "1": {"p": 98, "t": 1479.4, "ws": true, "w": "red"}, "2": {"p": 87, "t": 1668.1, "ws": true, "w": "red"}}}, {"n": "Tricia Sloan", "g": "F", "e": {"0": {"p": 79, "t": 1191.4, "ws": false, "w": "red"}, "1": {"p": 78, "t": 1319.5, "ws": false, "w": "red"}, "2": {"p": 74, "t": 1460.8, "ws": false, "w": "red"}}}, {"n": "Stuart Hague", "g": "M", "e": {"0": {"p": 80, "t": 1199.5, "ws": true, "w": "green"}, "2": {"p": 83, "t": 1582.1, "ws": true, "w": "green"}}}, {"n": "Bruno Brosnan", "g": "M", "e": {"0": {"p": 81, "t": 1202.1, "ws": false, "w": "red"}}}, {"n": "Graham Elder", "g": "M", "e": {"0": {"p": 82, "t": 1208.8, "ws": true, "w": "red"}, "1": {"p": 86, "t": 1424.4, "ws": true, "w": "red"}}}, {"n": "Pamela Olmedo-Rojas", "g": "F", "e": {"0": {"p": 83, "t": 1214.8, "ws": false, "w": "red"}, "1": {"p": 84, "t": 1392.3, "ws": false, "w": "red"}, "2": {"p": 77, "t": 1506.1, "ws": false, "w": "red"}}}, {"n": "Duncan Nicol", "g": "M", "e": {"0": {"p": 84, "t": 1218.1, "ws": true, "w": "red"}, "1": {"p": 85, "t": 1392.7, "ws": true, "w": "red"}, "2": {"p": 78, "t": 1507.5, "ws": true, "w": "red"}}}, {"n": "Leanne Macdonald", "g": "F", "e": {"0": {"p": 85, "t": 1234.7, "ws": true, "w": "red"}, "1": {"p": 93, "t": 1463.5, "ws": true, "w": "red"}, "2": {"p": 84, "t": 1603.1, "ws": true, "w": "red"}}}, {"n": "Martin Nichols", "g": "M", "e": {"0": {"p": 86, "t": 1241.2, "ws": false, "w": "red"}, "1": {"p": 88, "t": 1437.7, "ws": false, "w": "red"}, "2": {"p": 79, "t": 1541.3, "ws": false, "w": "red"}}}, {"n": "Jim Kerse", "g": "M", "e": {"0": {"p": 87, "t": 1248.9, "ws": true, "w": "red"}, "1": {"p": 91, "t": 1452.9, "ws": true, "w": "red"}, "2": {"p": 82, "t": 1569.9, "ws": true, "w": "red"}}}, {"n": "Karen Nancarrow", "g": "F", "e": {"0": {"p": 88, "t": 1252.0, "ws": false, "w": "green"}, "1": {"p": 87, "t": 1437.2, "ws": false, "w": "green"}}}, {"n": "Kay McPherson", "g": "F", "e": {"0": {"p": 89, "t": 1253.9, "ws": true, "w": "green"}, "1": {"p": 89, "t": 1441.6, "ws": true, "w": "green"}, "2": {"p": 88, "t": 1672.4, "ws": true, "w": "green"}}}, {"n": "Peter Thomas", "g": "M", "e": {"0": {"p": 90, "t": 1266.0, "ws": false, "w": "red"}, "1": {"p": 92, "t": 1454.3, "ws": false, "w": "red"}, "2": {"p": 81, "t": 1553.1, "ws": false, "w": "red"}}}, {"n": "Jax Greening", "g": "F", "e": {"0": {"p": 91, "t": 1319.1, "ws": true, "w": "red"}, "1": {"p": 94, "t": 1466.4, "ws": true, "w": "red"}, "2": {"p": 90, "t": 1687.1, "ws": true, "w": "red"}}}, {"n": "Fiona Hockey", "g": "F", "e": {"0": {"p": 92, "t": 1369.5, "ws": true, "w": "red"}, "1": {"p": 96, "t": 1474.2, "ws": true, "w": "red"}, "2": {"p": 89, "t": 1686.2, "ws": true, "w": "red"}}}, {"n": "Erin O'Connor", "g": "F", "e": {"0": {"p": 93, "t": 1418.9, "ws": true, "w": "red"}, "1": {"p": 105, "t": 1647.6, "ws": true, "w": "red"}, "2": {"p": 96, "t": 1900.5, "ws": true, "w": "red"}}}, {"n": "Kay Stansbury", "g": "F", "e": {"0": {"p": 94, "t": 1420.8, "ws": true, "w": "red"}, "1": {"p": 101, "t": 1537.2, "ws": true, "w": "red"}}}, {"n": "Rob Cant", "g": "M", "e": {"0": {"p": 95, "t": 1422.6, "ws": true, "w": "red"}, "1": {"p": 102, "t": 1561.0, "ws": true, "w": "red"}, "2": {"p": 95, "t": 1743.1, "ws": true, "w": "red"}}}, {"n": "Paula Meer", "g": "F", "e": {"0": {"p": 96, "t": 1445.2, "ws": true, "w": "red"}, "1": {"p": 99, "t": 1512.8, "ws": true, "w": "red"}, "2": {"p": 93, "t": 1730.7, "ws": true, "w": "red"}}}, {"n": "Lesley Stevens", "g": "F", "e": {"0": {"p": 97, "t": 1452.2, "ws": true, "w": "red"}, "1": {"p": 104, "t": 1635.1, "ws": true, "w": "red"}}}, {"n": "Mia Pugh", "g": "F", "e": {"1": {"p": 3, "t": 737.9, "ws": true, "w": "white"}, "2": {"p": 6, "t": 846.7, "ws": true, "w": "white"}}}, {"n": "Eddie Swain", "g": "M", "e": {"1": {"p": 4, "t": 758.1, "ws": true, "w": "white"}, "2": {"p": 2, "t": 814.8, "ws": true, "w": "white"}}}, {"n": "Terry Bone", "g": "M", "e": {"1": {"p": 6, "t": 768.0, "ws": true, "w": "white"}, "2": {"p": 7, "t": 849.2, "ws": true, "w": "white"}}}, {"n": "Hazel Hunt", "g": "F", "e": {"1": {"p": 25, "t": 898.6, "ws": true, "w": "white"}}}, {"n": "Mitchell Lamb", "g": "M", "e": {"1": {"p": 26, "t": 902.2, "ws": false, "w": "white"}}}, {"n": "Kyan Munnerley", "g": "M", "e": {"1": {"p": 29, "t": 908.5, "ws": true, "w": "white"}, "2": {"p": 27, "t": 1046.3, "ws": true, "w": "white"}}}, {"n": "Jessica Gallagher", "g": "F", "e": {"1": {"p": 31, "t": 922.6, "ws": true, "w": "white"}}}, {"n": "Louis Olsen", "g": "M", "e": {"1": {"p": 36, "t": 937.2, "ws": false, "w": "white"}, "2": {"p": 28, "t": 1050.2, "ws": false, "w": "white"}}}, {"n": "Wendy Healey", "g": "F", "e": {"1": {"p": 39, "t": 948.5, "ws": false, "w": "white"}, "2": {"p": 33, "t": 1077.2, "ws": false, "w": "white"}}}, {"n": "Ben Van Dyke", "g": "M", "e": {"1": {"p": 40, "t": 972.6, "ws": true, "w": "white"}, "2": {"p": 20, "t": 991.1, "ws": true, "w": "white"}}}, {"n": "Dean Boote", "g": "M", "e": {"1": {"p": 51, "t": 1056.7, "ws": true, "w": "white"}}}, {"n": "Glenn Clyne", "g": "M", "e": {"1": {"p": 53, "t": 1063.7, "ws": true, "w": "green"}, "2": {"p": 38, "t": 1156.2, "ws": true, "w": "green"}}}, {"n": "Stuart Hebberd", "g": "M", "e": {"1": {"p": 54, "t": 1075.1, "ws": true, "w": "green"}}}, {"n": "Elisabeth Inge Kircher", "g": "F", "e": {"1": {"p": 59, "t": 1101.3, "ws": false, "w": "green"}}}, {"n": "Graham Shaw", "g": "M", "e": {"1": {"p": 62, "t": 1138.8, "ws": true, "w": "green"}}}, {"n": "Mark Skatrud", "g": "M", "e": {"1": {"p": 63, "t": 1143.9, "ws": true, "w": "green"}}}, {"n": "Geoff Lart", "g": "M", "e": {"1": {"p": 66, "t": 1173.3, "ws": false, "w": "green"}, "2": {"p": 57, "t": 1279.5, "ws": false, "w": "green"}}}, {"n": "Dave Taylor", "g": "M", "e": {"1": {"p": 67, "t": 1174.1, "ws": true, "w": "red"}, "2": {"p": 53, "t": 1262.7, "ws": true, "w": "red"}}}, {"n": "Sean Trengrove", "g": "M", "e": {"1": {"p": 70, "t": 1235.6, "ws": true, "w": "red"}, "2": {"p": 61, "t": 1304.9, "ws": true, "w": "red"}}}, {"n": "Natalie Gallagher", "g": "F", "e": {"1": {"p": 73, "t": 1256.0, "ws": true, "w": "green"}}}, {"n": "Lauren Somerville", "g": "F", "e": {"1": {"p": 75, "t": 1304.9, "ws": true, "w": "red"}}}, {"n": "Andrew Simcock", "g": "M", "e": {"1": {"p": 76, "t": 1310.7, "ws": true, "w": "red"}}}, {"n": "Paige Riddell-Phillips", "g": "F", "e": {"1": {"p": 77, "t": 1316.1, "ws": false, "w": "red"}}}, {"n": "Daniel Leaper", "g": "M", "e": {"1": {"p": 79, "t": 1347.5, "ws": false, "w": "red"}}}, {"n": "Maria Agudelo", "g": "F", "e": {"1": {"p": 81, "t": 1358.6, "ws": false, "w": "red"}, "2": {"p": 72, "t": 1435.3, "ws": false, "w": "red"}}}, {"n": "Aline Niederberger", "g": "F", "e": {"1": {"p": 83, "t": 1379.8, "ws": false, "w": "green"}}}, {"n": "Tony Lindbom", "g": "M", "e": {"1": {"p": 90, "t": 1451.3, "ws": true, "w": "red"}, "2": {"p": 85, "t": 1646.3, "ws": true, "w": "red"}}}, {"n": "Eric Wylde", "g": "M", "e": {"1": {"p": 95, "t": 1469.1, "ws": true, "w": "red"}}}, {"n": "Thomas Young", "g": "M", "e": {"1": {"p": 100, "t": 1532.0, "ws": true, "w": "red"}, "2": {"p": 92, "t": 1728.0, "ws": true, "w": "red"}}}, {"n": "Andy Herbert", "g": "M", "e": {"1": {"p": 103, "t": 1582.8, "ws": true, "w": "red"}, "2": {"p": 94, "t": 1737.5, "ws": true, "w": "red"}}}, {"n": "Alexis Lherieau", "g": "M", "e": {"2": {"p": 1, "t": 792.2, "ws": true, "w": "white"}}}, {"n": "Isaac Millson", "g": "M", "e": {"2": {"p": 34, "t": 1077.7, "ws": true, "w": "green"}}}, {"n": "Steve Bryant", "g": "M", "e": {"2": {"p": 47, "t": 1189.6, "ws": false, "w": "green"}}}, {"n": "Marina Buonocore", "g": "F", "e": {"2": {"p": 50, "t": 1202.8, "ws": true, "w": "green"}}}, {"n": "Kate Kempthorne", "g": "F", "e": {"2": {"p": 52, "t": 1241.0, "ws": false, "w": "green"}}}, {"n": "Tony Munnerley", "g": "M", "e": {"2": {"p": 63, "t": 1325.4, "ws": true, "w": "white"}}}, {"n": "Pete Marshall", "g": "M", "e": {"2": {"p": 64, "t": 1339.7, "ws": true, "w": "green"}}}, {"n": "Libby Malthus", "g": "F", "e": {"2": {"p": 71, "t": 1409.6, "ws": true, "w": "green"}}}, {"n": "Liz Cadwallader", "g": "F", "e": {"2": {"p": 76, "t": 1504.1, "ws": true, "w": "red"}}}, {"n": "Graeme Sellars", "g": "M", "e": {"2": {"p": 80, "t": 1542.5, "ws": true, "w": "green"}}}, {"n": "Karen Bruce", "g": "F", "e": {"2": {"p": 86, "t": 1651.3, "ws": true, "w": "red"}}}, {"n": "Fiona Young", "g": "F", "e": {"2": {"p": 91, "t": 1717.8, "ws": true, "w": "red"}}}], "me": "Martin Nichols", "courseNote": "Course length is the turn-to-turn distance on Martin Nichols's GPS track (swim legs), so it is approximate.", "series": "Thursday Night Sea Swim Series 2026-2027"};
+const races = DATA.races, R = races.length;
+const $ = id => document.getElementById(id);
+const fmt = s => { const m = Math.floor(s / 60), r = s - m * 60; return `${m}:${r.toFixed(1).padStart(4, "0")}`; };
+const fmtTick = s => `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, "0")}`;
+const WAVE = { white: "White", green: "Green", red: "Red" };
+const NS = "http://www.w3.org/2000/svg";
+const add = (parent, tag, attrs, text) => { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (text != null) e.textContent = text; parent.appendChild(e); return e; };
+const esc = s => String(s).replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
+const median = arr => { const s = [...arr].sort((a, b) => a - b), m = s.length >> 1; return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; };
+const sign = (v, d = 0) => (v > 0 ? "+" : v < 0 ? "−" : "±") + Math.abs(v).toFixed(d);
+
+// ---------- shared: highlighted swimmers (this browser only; the page owner is ticked on first visit)
+const FAV_KEY = "seaswim-series-favourites";
+let favs;
+try { const raw = localStorage.getItem(FAV_KEY); favs = new Set(raw ? JSON.parse(raw) : (DATA.me ? [DATA.me] : [])); }
+catch (e) { favs = new Set(DATA.me ? [DATA.me] : []); }
+const saveFavs = () => { try { localStorage.setItem(FAV_KEY, JSON.stringify([...favs])); } catch (e) {} };
+function toggleFav(name, on = !favs.has(name)) { on ? favs.add(name) : favs.delete(name); saveFavs(); fcSyncFavs(); pcSyncFavs(); }
+function clearFavs() { favs.clear(); saveFavs(); fcSyncFavs(); pcSyncFavs(); }
+
+// ---------- shared: tooltip
+const tip = $("tip");
+function placeTip(html, ev) {
+  tip.innerHTML = html; tip.hidden = false;
+  const tw = tip.offsetWidth, th = tip.offsetHeight;
+  let x = ev.clientX + 14, y = ev.clientY + 14;
+  if (x + tw > innerWidth - 8) x = ev.clientX - tw - 14;
+  if (y + th > innerHeight - 8) y = ev.clientY - th - 14;
+  tip.style.left = Math.max(8, x) + "px"; tip.style.top = Math.max(8, y) + "px";
+}
+
+// =====================================================================
+// Finish curve: one race, place along the bottom, time up the side
+// =====================================================================
+const fcSvg = $("fc-chart");
+const FW = 1100, FH = 600, FM = { l: 62, r: 24, t: 24, b: 50 };
+const fpw = FW - FM.l - FM.r, fph = FH - FM.t - FM.b;
+let fc = null, fcMode = "corrected";
+
+function waveFill(w) { return `var(--w-${w})`; }
+function fcShape(female, r) {
+  if (female) { const s = r * 1.75; const el = document.createElementNS(NS, "rect"); el.setAttribute("x", -s / 2); el.setAttribute("y", -s / 2); el.setAttribute("width", s); el.setAttribute("height", s); el.setAttribute("transform", "rotate(45)"); return el; }
+  const el = document.createElementNS(NS, "circle"); el.setAttribute("r", r); return el;
+}
+function fcStyle(el, w, nonWs) {
+  el.setAttribute("fill", waveFill(w));
+  if (nonWs) { el.setAttribute("stroke", "var(--ink)"); el.setAttribute("stroke-width", 2.6); }
+  else if (w === "white") { el.setAttribute("stroke", "var(--ink-3)"); el.setAttribute("stroke-width", 1); }
+  else { el.setAttribute("stroke", "var(--mark-stroke)"); el.setAttribute("stroke-width", 1); }
+}
+(function fcLegend() {
+  const legend = $("fc-legend");
+  const li = (w, female, nonWs, text) => {
+    const s = document.createElement("span"); s.className = "item";
+    const svg = document.createElementNS(NS, "svg"); svg.setAttribute("width", 16); svg.setAttribute("height", 16); svg.setAttribute("viewBox", "-8 -8 16 16");
+    const el = fcShape(female, 5.5); fcStyle(el, w, nonWs); svg.appendChild(el);
+    s.appendChild(svg); s.append(text); legend.appendChild(s);
+  };
+  const sep = () => { const s = document.createElement("span"); s.className = "sep"; legend.appendChild(s); };
+  li("white", false, false, "White wave"); li("green", false, false, "Green wave"); li("red", false, false, "Red wave");
+  sep(); li("green", false, false, "Male"); li("green", true, false, "Female");
+  sep(); li("green", false, false, "Wetsuit"); li("green", false, true, "Non-wetsuit (heavy outline)");
+})();
+
+const sel = $("fc-race");
+races.forEach((r, ri) => { const o = document.createElement("option"); o.value = ri; o.textContent = `Race ${ri + 1} · ${r.date}`; sel.appendChild(o); });
+sel.onchange = () => { fcBuild(+sel.value); setHash(); };
+
+function fcBuild(ri) {
+  const race = races[ri];
+  const rows = race.rows.map(r => ({ ...r }));
+  [...rows].sort((a, b) => a.net - b.net).forEach((r, i) => r.posC = i + 1);
+  [...rows].sort((a, b) => a.gun - b.gun).forEach((r, i) => r.posA = i + 1);
+  const N = rows.length, medNet = median(rows.map(r => r.net));
+  fc = { ri, race, rows, N, medNet };
+  sel.value = ri;
+
+  const counts = k => rows.filter(k).length, wo = race.waveOffsets;
+  $("fc-facts").innerHTML = [
+    `<span>Race ${ri + 1} · <b>${race.date}</b>${race.course ? ` · ~${race.course} m` : ""}</span>`,
+    `<span><b>${N}</b> finishers (${race.dnf} DNF/DSQ left out)</span>`,
+    `<span>Winner <b>${fmt(Math.min(...rows.map(r => r.net)))}</b></span>`,
+    `<span>Median <b>${fmt(medNet)}</b></span>`,
+    `<span>Waves: white ${counts(r => r.w === "white")}` + (wo.green != null ? `, green ${counts(r => r.w === "green")} (+${wo.green.toFixed(0)} s)` : "") + (wo.red != null ? `, red ${counts(r => r.w === "red")} (+${wo.red.toFixed(0)} s)` : "") + `</span>`
+  ].join("");
+
+  fcSvg.querySelectorAll("g").forEach(g => g.remove());
+  const tMin = Math.min(...rows.map(r => r.net)), tMax = Math.max(...rows.map(r => r.gun));
+  const y0 = Math.floor((tMin - 30) / 60) * 60, y1 = Math.ceil((tMax + 20) / 60) * 60;
+  fc.X = p => FM.l + (p - 0.5) / N * fpw;
+  fc.Y = t => FM.t + fph - (t - y0) / (y1 - y0) * fph;
+  const axis = add(fcSvg, "g", { class: "axis" });
+  for (let t = y0; t <= y1; t += 60) {
+    add(axis, "line", { class: "gridline", x1: FM.l, x2: FW - FM.r, y1: fc.Y(t), y2: fc.Y(t) });
+    add(axis, "text", { x: FM.l - 10, y: fc.Y(t) + 4, "text-anchor": "end" }, fmtTick(t));
+  }
+  add(axis, "text", { x: fc.X(1), y: FH - FM.b + 20, "text-anchor": "middle" }, 1);
+  for (let p = 10; p <= N; p += 10) add(axis, "text", { x: fc.X(p), y: FH - FM.b + 20, "text-anchor": "middle" }, p);
+  add(axis, "text", { class: "axis-title", x: FM.l + fpw / 2, y: FH - 8, "text-anchor": "middle" }, "Finish position");
+  fc.yTitle = add(axis, "text", { class: "axis-title", x: 16, y: FM.t + fph / 2, "text-anchor": "middle", transform: `rotate(-90 16 ${FM.t + fph / 2})` }, "");
+  fc.medLine = add(axis, "line", { x1: FM.l, x2: FW - FM.r, stroke: "var(--ink-3)", "stroke-dasharray": "4 4", "stroke-width": 1 });
+  fc.medText = add(axis, "text", { x: FW - FM.r - 4, "text-anchor": "end" }, "");
+
+  fc.layer = add(fcSvg, "g", {});
+  rows.forEach(r => {
+    const g = add(fc.layer, "g", { class: "pt", tabindex: 0, role: "img",
+      "aria-label": `${r.n}, ${r.w} wave, ${r.ws ? "wetsuit" : "non-wetsuit"}, ${fmt(r.net)}` });
+    add(g, "circle", { class: "hit", r: 9 });
+    const mk = add(g, "g", { class: "fmk" });
+    const m = fcShape(r.g === "F", 5); fcStyle(m, r.w, !r.ws); mk.appendChild(m);
+    r.lbl_ = add(g, "text", { class: "lbl" }, r.i);
+    r.g_ = g;
+    g.addEventListener("pointermove", e => fcTip(r, e));
+    g.addEventListener("pointerleave", () => fcHide(r));
+    g.addEventListener("focus", () => { const b = g.getBoundingClientRect(); fcTip(r, { clientX: b.right, clientY: b.top }); });
+    g.addEventListener("blur", () => fcHide(r));
+    g.addEventListener("click", () => toggleFav(r.n));
+  });
+  // place the points without animating from the origin
+  rows.forEach(r => r.g_.style.transition = "none");
+  fcSyncFavs();
+  fcSvg.getBoundingClientRect();
+  rows.forEach(r => r.g_.style.transition = "");
+
+  $("fc-foot").textContent = `Source: Webscorer race ${race.id} (results as downloaded). Wave start times from the results' Start time column.`;
+}
+
+function fcRender() {
+  if (!fc) return;
+  const pos = r => fcMode === "actual" ? r.posA : r.posC;
+  const tm = r => fcMode === "actual" ? r.gun : r.net;
+  fc.rows.forEach(r => {
+    const p = pos(r);
+    r.g_.style.transform = `translate(${fc.X(p)}px, ${fc.Y(tm(r))}px)`;
+    if (favs.has(r.n)) { r.lbl_.setAttribute("x", -10); r.lbl_.setAttribute("y", -14); r.lbl_.setAttribute("text-anchor", "end"); }
+    else { r.lbl_.setAttribute("y", p % 2 === 1 ? -9 : 17); r.lbl_.setAttribute("x", 0); r.lbl_.setAttribute("text-anchor", "middle"); }
+  });
+  const medT = median(fc.rows.map(tm));
+  fc.medLine.setAttribute("y1", fc.Y(medT)); fc.medLine.setAttribute("y2", fc.Y(medT));
+  fc.medText.setAttribute("y", fc.Y(medT) - 6); fc.medText.textContent = `median ${fmt(medT)}`;
+  fc.yTitle.textContent = fcMode === "actual" ? "Time from first (white) start, min:sec" : "Finish time, wave-corrected, min:sec";
+  $("fc-actual").setAttribute("aria-pressed", fcMode === "actual");
+  $("fc-corrected").setAttribute("aria-pressed", fcMode === "corrected");
+  const wo = fc.race.waveOffsets, moved = fc.rows.filter(r => r.posA !== r.posC).length;
+  $("fc-mode-note").textContent = fcMode === "actual"
+    ? `Order the swimmers actually crossed the line, timed from the white start. Later waves started ${Object.entries(wo).filter(([w]) => w !== "white").map(([w, s]) => `${w} ${s.toFixed(0)} s`).join(", ")} after white, so their points sit higher by that amount. ${moved} swimmers change position between the two views.`
+    : `Official results order: each swimmer's time runs from their own wave start. Switch to "Actual finish order" to see the order they crossed the line.`;
+}
+$("fc-actual").onclick = () => { fcMode = "actual"; fcRender(); };
+$("fc-corrected").onclick = () => { fcMode = "corrected"; fcRender(); };
+
+function fcTip(r, ev) {
+  placeTip(`<div class="t">${esc(r.n)}</div>
+    <div class="row"><span>${r.g === "F" ? "Female" : "Male"}${r.a ? ", " + r.a : ""}${r.cat ? ", " + esc(r.cat) : ""}</span></div>
+    <div class="row"><span>${WAVE[r.w]} wave · ${r.ws ? "Wetsuit" : "Non-wetsuit"}</span></div>
+    <div class="row"><span>Finish time</span><b>${fmt(r.net)}</b></div>
+    <div class="row"><span>From white start</span><b>${fmt(r.gun)}</b></div>
+    <div class="row"><span>Results place</span><b>${r.posC}</b></div>
+    <div class="row"><span>Crossed the line</span><b>${r.posA}</b></div>
+    <div class="row"><span>% of median</span><b>${(r.net / fc.medNet * 100).toFixed(1)}%</b></div>`, ev);
+  fcSvg.classList.add("dim"); r.g_.classList.add("hot");
+  if (fc.layer.lastChild !== r.g_) fc.layer.appendChild(r.g_);
+}
+function fcHide(r) { tip.hidden = true; fcSvg.classList.remove("dim"); r.g_.classList.remove("hot"); }
+
+const fcTbl = $("fc-tbl");
+function fcTable() {
+  fcTbl.innerHTML = `<thead><tr><th>Show</th><th class="num">Place</th><th class="num">Crossed</th><th>Name</th><th>Wave</th><th>Suit</th><th>Gender</th><th class="num">Age</th><th class="num">Finish</th><th class="num">From white start</th><th class="num">% of median</th></tr></thead><tbody>` +
+    [...fc.rows].sort((a, b) => a.posC - b.posC).map(r =>
+      `<tr data-name="${esc(r.n)}" class="${favs.has(r.n) ? "fav" : ""}"><td class="chk"><input type="checkbox" aria-label="Highlight ${esc(r.n)}" ${favs.has(r.n) ? "checked" : ""}></td><td class="num">${r.posC}</td><td class="num">${r.posA}</td><td>${esc(r.n)}</td><td>${WAVE[r.w]}</td><td>${r.ws ? "Wetsuit" : "Non-wetsuit"}</td><td>${r.g}</td><td class="num">${r.a ?? "–"}</td><td class="num">${fmt(r.net)}</td><td class="num">${fmt(r.gun)}</td><td class="num">${(r.net / fc.medNet * 100).toFixed(1)}%</td></tr>`).join("") + "</tbody>";
+}
+fcTbl.addEventListener("change", e => { const tr = e.target.closest("tr"); if (tr) toggleFav(tr.dataset.name, e.target.checked); });
+
+function fcSyncFavs() {
+  if (!fc) return;
+  fc.rows.forEach(r => {
+    const f = favs.has(r.n);
+    r.g_.classList.toggle("fav", f);
+    r.lbl_.textContent = f ? r.n : r.i;
+    if (f) fc.layer.appendChild(r.g_);
+  });
+  const list = fc.rows.filter(r => favs.has(r.n)).sort((a, b) => a.posC - b.posC);
+  const away = [...favs].filter(n => !fc.rows.some(r => r.n === n));
+  $("fc-fav-note").innerHTML = favs.size
+    ? (list.length ? "Highlighted: " + list.map(r => `${esc(r.n)} place ${r.posC}, ${fmt(r.net)} (${(r.net / fc.medNet * 100).toFixed(1)}% of median)`).join(" · ") : "None of your highlighted swimmers finished this race.") +
+      (away.length && list.length ? ` · not in this race: ${away.map(esc).join(", ")}` : "") + ` <button type="button" class="fav-clear">Clear</button>`
+    : "Tick swimmers in the results table below, or click a point, to highlight them.";
+  $("fc-fav-note").querySelector(".fav-clear")?.addEventListener("click", clearFavs);
+  fcTable(); fcRender();
+}
+
+// =====================================================================
+// Place changes: one column per race, place down the side (winner at top)
+// =====================================================================
+const sws = DATA.swimmers.map(s => ({ ...s, gd: s.g, e: Object.fromEntries(Object.entries(s.e).map(([k, v]) => [+k, v])) }));
+const pct = (ri, p) => races[ri].n > 1 ? (p - 1) / (races[ri].n - 1) * 100 : 0;
+sws.forEach(s => {
+  s.idx = Object.keys(s.e).map(Number).sort((a, b) => a - b);
+  s.segs = [];
+  for (let k = 1; k < s.idx.length; k++) s.segs.push([s.idx[k - 1], s.idx[k]]);
+  const a = s.idx[s.idx.length - 2], b = s.idx[s.idx.length - 1];
+  s.dP = s.segs.length ? s.e[b].p - s.e[a].p : null;           // + = lost places
+  s.dQ = s.segs.length ? pct(b, s.e[b].p) - pct(a, s.e[a].p) : null;
+  s.ratio = s.segs.length ? s.e[b].t / s.e[a].t : null;
+});
+const multi = sws.filter(s => s.segs.length);
+const latest = R > 1 ? sws.filter(s => s.e[R - 1] && s.e[R - 2]) : [];
+const up = latest.filter(s => s.dQ < -2).length, down = latest.filter(s => s.dQ > 2).length;
+$("pc-facts").innerHTML = [
+  `<span><b>${sws.length}</b> swimmers, <b>${multi.length}</b> in more than one race</span>`,
+  R > 1 ? `<span>Race ${R - 1} → ${R}: <b>${up}</b> moved up and <b>${down}</b> moved down by more than 2% of the field (of ${latest.length} in both)</span>` : "",
+  R > 1 && latest.length ? `<span>Typical time ratio, race ${R} ÷ race ${R - 1}: <b>${median(latest.map(s => s.ratio)).toFixed(2)}</b></span>` : ""
+].join("");
+
+const pcSvg = $("pc-chart");
+const PW = 1100, PM = { l: 180, r: 180, t: 70, b: 24 };
+const maxN = Math.max(...races.map(r => r.n));
+const pph = Math.max(420, maxN * 6), PH = PM.t + pph + PM.b, ppw = PW - PM.l - PM.r;
+pcSvg.setAttribute("viewBox", `0 0 ${PW} ${PH}`);
+const Xr = ri => R > 1 ? PM.l + ri / (R - 1) * ppw : PM.l + ppw / 2;
+let pcMode = "place";
+const Yv = v => pcMode === "place" ? PM.t + (v - 1) / Math.max(1, maxN - 1) * pph : PM.t + v / 100 * pph;
+const yOf = (ri, p) => Yv(pcMode === "place" ? p : pct(ri, p));
+
+const pcAxis = add(pcSvg, "g", { class: "axis" });
+const pcTicks = add(pcAxis, "g", {});
+races.forEach((r, ri) => {
+  add(pcAxis, "line", { class: "track", x1: Xr(ri), x2: Xr(ri), y1: PM.t - 8, y2: PM.t + pph + 8 });
+  add(pcAxis, "text", { class: "col-lbl", x: Xr(ri), y: PM.t - 40, "text-anchor": "middle" }, R > 8 ? `R${ri + 1}` : `Race ${ri + 1} · ${r.date}`);
+  add(pcAxis, "text", { class: "col-sub", x: Xr(ri), y: PM.t - 22, "text-anchor": "middle" }, R > 8 ? r.date : `${r.n} finishers` + (r.course ? ` · ~${r.course} m` : ""));
+});
+const yTitleL = add(pcAxis, "text", { class: "axis-title", x: 4, y: PM.t - 22 }, "");
+const yTitleR = add(pcAxis, "text", { class: "axis-title", x: PW - 4, y: PM.t - 22, "text-anchor": "end" }, "");
+function pcDrawTicks() {
+  pcTicks.replaceChildren();
+  const vals = pcMode === "place" ? [1, ...Array.from({ length: Math.floor(maxN / 10) }, (_, i) => (i + 1) * 10)] : [0, 20, 40, 60, 80, 100];
+  vals.forEach(v => {
+    const y = Yv(v), t = pcMode === "place" ? v : v + "%";
+    add(pcTicks, "line", { class: "gridline", x1: 34, x2: PW - 34, y1: y, y2: y });
+    add(pcTicks, "text", { x: 4, y: y + 4 }, t);
+    add(pcTicks, "text", { x: PW - 4, y: y + 4, "text-anchor": "end" }, t);
+  });
+  yTitleL.textContent = yTitleR.textContent = pcMode === "place" ? "Place" : "% of field";
+}
+
+// colour: gender × suit (blue/teal = male, magenta/orange = female). Shape repeats gender,
+// a heavy outline repeats non-wetsuit, so colour is never the only cue.
+const catOf = (g, ws) => (g === "F" ? "F" : "M") + (ws ? "W" : "N");
+const colour = c => `var(--c-${c.toLowerCase()})`;
+function pcMark(parent, g, ws, r = 4.5) {
+  const el = g === "F"
+    ? add(parent, "rect", { x: -r * 0.9, y: -r * 0.9, width: r * 1.8, height: r * 1.8, transform: "rotate(45)" })
+    : add(parent, "circle", { r });
+  el.setAttribute("fill", colour(catOf(g, ws)));
+  el.setAttribute("class", "dot" + (ws ? "" : " nws"));
+}
+
+const pcLayer = add(pcSvg, "g", {});
+[...sws].sort((a, b) => a.segs.length - b.segs.length).forEach(s => {   // joined lines on top
+  const desc = s.idx.map(ri => `race ${ri + 1} place ${s.e[ri].p}, ${s.e[ri].ws ? "wetsuit" : "non-wetsuit"}`).join("; ");
+  s.el = add(pcLayer, "g", { class: "sw" + (s.segs.length ? "" : " solo"), tabindex: 0, role: "img", "aria-label": `${s.n}: ${desc}` });
+  s.lines = s.segs.map(([a, b]) => {
+    const ln = add(s.el, "line", { class: "seg-line" + (b - a > 1 ? " gap" : ""), stroke: colour(catOf(s.gd, s.e[b].ws)) });
+    const hit = add(s.el, "line", { class: "hitl" });
+    return { a, b, ln, hit };
+  });
+  s.dots = s.idx.map(ri => { const wrap = add(s.el, "g", {}); pcMark(add(wrap, "g", { class: "mk" }), s.gd, s.e[ri].ws); return { ri, wrap }; });
+  s.labels = [];
+  s.el.addEventListener("pointermove", e => pcTip(s, e));
+  s.el.addEventListener("pointerleave", () => pcHide(s));
+  s.el.addEventListener("focus", () => { const b = s.el.getBoundingClientRect(); pcTip(s, { clientX: b.right, clientY: b.top }); });
+  s.el.addEventListener("blur", () => pcHide(s));
+  s.el.addEventListener("click", () => toggleFav(s.n));
+});
+
+function pcRender() {
+  pcDrawTicks();
+  sws.forEach(s => {
+    s.lines.forEach(({ a, b, ln, hit }) => {
+      const at = { x1: Xr(a), y1: yOf(a, s.e[a].p), x2: Xr(b), y2: yOf(b, s.e[b].p) };
+      for (const k in at) { ln.setAttribute(k, at[k]); hit.setAttribute(k, at[k]); }
+    });
+    s.dots.forEach(({ ri, wrap }) => wrap.setAttribute("transform", `translate(${Xr(ri)} ${yOf(ri, s.e[ri].p)})`));
+    s.labels.forEach(l => l.remove()); s.labels = [];
+    if (favs.has(s.n)) {
+      const first = s.idx[0], last = s.idx[s.idx.length - 1];
+      const lbl = (ri, side) => s.labels.push(add(s.el, "text", { class: "nm", x: Xr(ri) + side * 10, y: yOf(ri, s.e[ri].p) + 4, "text-anchor": side < 0 ? "end" : "start" }, s.n));
+      if (first === 0 && first !== last) lbl(first, -1);
+      lbl(last, first === 0 && last === 0 && R > 1 ? -1 : 1);
+      pcLayer.appendChild(s.el);
+    }
+    s.el.classList.toggle("fav", favs.has(s.n));
+  });
+  $("pc-place").setAttribute("aria-pressed", pcMode === "place");
+  $("pc-pct").setAttribute("aria-pressed", pcMode === "pct");
+  $("pc-mode-note").textContent = pcMode === "place"
+    ? `Raw finish place, winner at the top. Fields differ in size (${races.map(r => r.n).join(R > 2 ? ", " : " and ")} finishers), so a mid-field swimmer can shift a few places with no real change. Switch to "Percent of field" to compare like with like.`
+    : `Place scaled to each race's field: 0% (top) is the winner, 100% the last finisher. This removes the effect of different field sizes.`;
+}
+$("pc-place").onclick = () => { pcMode = "place"; pcRender(); };
+$("pc-pct").onclick = () => { pcMode = "pct"; pcRender(); };
+
+function pcTip(s, ev) {
+  let h = `<div class="t">${esc(s.n)}</div>`;
+  s.idx.forEach(ri => {
+    const e = s.e[ri];
+    h += `<div class="row"><span>Race ${ri + 1} (${races[ri].date}) · ${e.ws ? "wetsuit" : "non-wetsuit"} · ${WAVE[e.w]}</span></div>`;
+    h += `<div class="row"><span>Place ${e.p} of ${races[ri].n} (${pct(ri, e.p).toFixed(0)}%)</span><b>${fmt(e.t)}</b></div>`;
+  });
+  if (s.segs.length) {
+    h += `<div class="row"><span>Places (last two)</span><b>${s.dP < 0 ? "up " + -s.dP : s.dP > 0 ? "down " + s.dP : "same"}</b></div>`;
+    h += `<div class="row"><span>Position in field</span><b>${sign(s.dQ, 1)} pts</b></div>`;
+    h += `<div class="row"><span>Time ratio</span><b>${s.ratio.toFixed(2)}</b></div>`;
+  }
+  placeTip(h, ev);
+  pcSvg.classList.add("dim"); s.el.classList.add("hot");
+}
+function pcHide(s) { tip.hidden = true; pcSvg.classList.remove("dim"); s.el.classList.remove("hot"); }
+
+const pcTbl = $("pc-tbl");
+let sortKey = "dQ", sortDir = 1;
+const cols = [
+  ["Show", null], ["Name", "n"],
+  ...races.flatMap((r, ri) => [[`R${ri + 1} place`, "p" + ri, true], [`R${ri + 1} time`, "t" + ri, true]]),
+  ["Δ places (last 2)", "dP", true], ["Δ % of field (last 2)", "dQ", true], ["Time ratio (last 2)", "ratio", true], ["Suit", "suit"]
+];
+const val = (s, k) => k === "n" ? s.n : k === "suit" ? s.idx.map(ri => s.e[ri].ws ? "W" : "NW").join(" → ")
+  : k[0] === "p" && !isNaN(k.slice(1)) ? s.e[+k.slice(1)]?.p : k[0] === "t" && !isNaN(k.slice(1)) ? s.e[+k.slice(1)]?.t : s[k];
+function pcTable() {
+  const rows = [...sws].sort((a, b) => {
+    const va = val(a, sortKey), vb = val(b, sortKey);
+    if (va == null && vb == null) return a.n.localeCompare(b.n);
+    if (va == null) return 1; if (vb == null) return -1;
+    return (typeof va === "string" ? va.localeCompare(vb) : va - vb) * sortDir;
+  });
+  pcTbl.innerHTML = `<thead><tr>${cols.map(([h, k, num]) => `<th class="${num ? "num" : ""}">${k ? `<button type="button" data-k="${k}">${h}${k === sortKey ? (sortDir > 0 ? " ▲" : " ▼") : ""}</button>` : h}</th>`).join("")}</tr></thead><tbody>` +
+    rows.map(s => `<tr data-name="${esc(s.n)}" class="${favs.has(s.n) ? "fav" : ""}"><td class="chk"><input type="checkbox" aria-label="Highlight ${esc(s.n)}" ${favs.has(s.n) ? "checked" : ""}></td><td>${esc(s.n)}</td>` +
+      races.map((r, ri) => `<td class="num">${s.e[ri] ? s.e[ri].p : "–"}</td><td class="num">${s.e[ri] ? fmt(s.e[ri].t) : "–"}</td>`).join("") +
+      `<td class="num">${s.dP == null ? "–" : s.dP < 0 ? "up " + -s.dP : s.dP > 0 ? "down " + s.dP : "0"}</td><td class="num">${s.dQ == null ? "–" : sign(s.dQ, 1)}</td><td class="num">${s.ratio == null ? "–" : s.ratio.toFixed(2)}</td><td>${val(s, "suit")}</td></tr>`).join("") + "</tbody>";
+}
+pcTbl.addEventListener("click", e => {
+  const b = e.target.closest("th button"); if (!b) return;
+  const k = b.dataset.k; if (k === sortKey) sortDir = -sortDir; else { sortKey = k; sortDir = 1; }
+  pcTable();
+});
+pcTbl.addEventListener("change", e => { const tr = e.target.closest("tr"); if (tr) toggleFav(tr.dataset.name, e.target.checked); });
+
+function pcSyncFavs() {
+  pcRender(); pcTable();
+  const list = sws.filter(s => favs.has(s.n));
+  $("pc-fav-note").innerHTML = list.length
+    ? "Highlighted: " + list.map(s => `${esc(s.n)} ${s.idx.map(ri => s.e[ri].p).join(" → ")}`).join(" · ") + ` <button type="button" class="fav-clear">Clear</button>`
+    : "Tick swimmers in the table below, or click a line, to highlight them.";
+  $("pc-fav-note").querySelector(".fav-clear")?.addEventListener("click", clearFavs);
+}
+$("pc-foot").textContent = `Source: Webscorer races ${races.map(r => r.id).join(", ")}.` + (DATA.courseNote ? " " + DATA.courseNote : "");
+
+// =====================================================================
+// tabs + link to a view: #race-3 opens that race's finish curve, #changes the series view
+// =====================================================================
+let view = "finish";
+function show(v) {
+  view = v;
+  $("v-finish").hidden = v !== "finish"; $("v-changes").hidden = v !== "changes";
+  $("tab-finish").setAttribute("aria-selected", v === "finish"); $("tab-changes").setAttribute("aria-selected", v === "changes");
+  tip.hidden = true;
+}
+function setHash() {
+  const h = view === "changes" ? "#changes" : `#race-${fc.ri + 1}`;
+  try { history.replaceState(null, "", h); } catch (e) {}
+}
+function fromHash() {
+  const m = /^#race-(\d+)$/.exec(location.hash);
+  if (location.hash === "#changes") { show("changes"); return; }
+  const ri = m ? Math.min(R, Math.max(1, +m[1])) - 1 : R - 1;
+  if (!fc || fc.ri !== ri) fcBuild(ri);
+  show("finish");
+}
+$("tab-finish").onclick = () => { show("finish"); setHash(); };
+$("tab-changes").onclick = () => { show("changes"); setHash(); };
+document.querySelector(".tabs").addEventListener("keydown", e => {
+  if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;
+  const next = view === "finish" ? "changes" : "finish";
+  show(next); setHash(); $("tab-" + next).focus();
+});
+addEventListener("hashchange", fromHash);
+
+fcBuild(R - 1);
+pcSyncFavs();
+fromHash();
+</script>
