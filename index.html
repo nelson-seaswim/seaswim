@@ -68,6 +68,7 @@ h1 { font-family: var(--font-display); font-weight: 700; font-size: clamp(28px, 
 .seg button[aria-pressed="true"] { background: var(--panel); color: var(--ink); box-shadow: 0 1px 2px rgba(0,0,0,.12); }
 .seg button:focus-visible, select:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 label.pick { display: inline-flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 600; color: var(--ink-2); }
+label.pick[hidden] { display: none; }
 select { font: 600 14px var(--font-body); color: var(--ink); background: var(--bg); border: 1px solid var(--grid); border-radius: 8px; padding: 7px 10px; }
 .legend { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 13px; color: var(--ink-2); align-items: center; }
 .legend .item { display: inline-flex; align-items: center; gap: 6px; }
@@ -114,6 +115,9 @@ svg.chart text { font-family: var(--font-body); }
 .sw.fav .mk, .sw.hot .mk { transform: scale(1.35); }
 .nm { fill: var(--ink); font-size: 12px; font-weight: 700; pointer-events: none; paint-order: stroke; stroke: var(--panel); stroke-width: 3px; stroke-linejoin: round; }
 .dim .sw:not(.hot) { opacity: .18; }
+/* once someone is ticked, everyone else turns thin and grey so the ticked trends stand out */
+.has-fav .sw:not(.fav):not(.hot):not(:focus) .seg-line { stroke: var(--ink-3); stroke-width: 1.2; opacity: .35; }
+.has-fav .sw:not(.fav):not(.hot):not(:focus) .dot { fill: var(--ink-3); stroke: var(--panel); stroke-width: 1; opacity: .45; }
 @media (prefers-reduced-motion: reduce) { .sw, .mk { transition: none; } }
 
 .tip { position: fixed; pointer-events: none; background: var(--panel); color: var(--ink); border: 1px solid var(--grid);
@@ -182,6 +186,15 @@ tr.fav td { font-weight: 700; }
           <button id="pc-place" type="button" aria-pressed="true">Finish place</button>
           <button id="pc-pct" type="button" aria-pressed="false">Percent of field</button>
         </div>
+        <label class="pick">Show <select id="pc-show">
+          <option value="all">Everyone</option>
+          <option value="near">Similar level to ticked</option>
+          <option value="ticked">Ticked only</option>
+        </select></label>
+        <label class="pick" id="pc-band-wrap">within <select id="pc-band">
+          <option value="5">±5%</option><option value="10">±10%</option><option value="15">±15%</option><option value="20">±20%</option>
+        </select> of field</label>
+        <label class="pick">Races swum <select id="pc-min"></select></label>
         <div class="legend">
           <span class="item"><svg width="26" height="14" viewBox="-13 -7 26 14" aria-hidden="true"><line x1="-12" x2="12" stroke="var(--c-mw)" stroke-width="2"/><circle r="4.5" fill="var(--c-mw)" stroke="var(--panel)" stroke-width="1.5"/></svg>Male, wetsuit</span>
           <span class="item"><svg width="26" height="14" viewBox="-13 -7 26 14" aria-hidden="true"><line x1="-12" x2="12" stroke="var(--c-mn)" stroke-width="2"/><circle r="4.5" fill="var(--c-mn)" stroke="var(--ink)" stroke-width="2"/></svg>Male, non-wetsuit</span>
@@ -409,7 +422,25 @@ sws.forEach(s => {
   s.dP = s.segs.length ? s.e[b].p - s.e[a].p : null;           // + = lost places
   s.dQ = s.segs.length ? pct(b, s.e[b].p) - pct(a, s.e[a].p) : null;
   s.ratio = s.segs.length ? s.e[b].t / s.e[a].t : null;
+  s.lvl = s.idx.reduce((sum, ri) => sum + pct(ri, s.e[ri].p), 0) / s.idx.length;   // average % of field
 });
+
+// which swimmers the chart shows (kept in this browser, like the ticks)
+const VIEW_KEY = "seaswim-series-view";
+const pcView = { show: "all", band: 10, min: 1 };
+try { Object.assign(pcView, JSON.parse(localStorage.getItem(VIEW_KEY) || "{}")); } catch (e) {}
+if (!["all", "near", "ticked"].includes(pcView.show)) pcView.show = "all";
+if (![5, 10, 15, 20].includes(+pcView.band)) pcView.band = 10;
+pcView.band = +pcView.band;
+pcView.min = Math.min(R, Math.max(1, Math.round(+pcView.min) || 1));
+const saveView = () => { try { localStorage.setItem(VIEW_KEY, JSON.stringify(pcView)); } catch (e) {} };
+function pcVisible() {
+  const ticked = sws.filter(s => favs.has(s.n));
+  const near = pcView.show === "near" && ticked.length, only = pcView.show === "ticked" && ticked.length;
+  const shown = sws.filter(s => favs.has(s.n) || (!only && s.idx.length >= pcView.min &&
+    (!near || ticked.some(f => Math.abs(f.lvl - s.lvl) <= pcView.band))));
+  return { ticked, shown, needsTick: pcView.show !== "all" && !ticked.length };
+}
 const multi = sws.filter(s => s.segs.length);
 const latest = R > 1 ? sws.filter(s => s.e[R - 1] && s.e[R - 2]) : [];
 const up = latest.filter(s => s.dQ < -2).length, down = latest.filter(s => s.dQ > 2).length;
@@ -426,7 +457,20 @@ const pph = Math.max(420, maxN * 6), PH = PM.t + pph + PM.b, ppw = PW - PM.l - P
 pcSvg.setAttribute("viewBox", `0 0 ${PW} ${PH}`);
 const Xr = ri => R > 1 ? PM.l + ri / (R - 1) * ppw : PM.l + ppw / 2;
 let pcMode = "place";
-const Yv = v => pcMode === "place" ? PM.t + (v - 1) / Math.max(1, maxN - 1) * pph : PM.t + v / 100 * pph;
+let dom = [1, maxN];   // y range shown; zooms to the shown swimmers when some are filtered out
+const fullDom = () => pcMode === "place" ? [1, Math.max(2, maxN)] : [0, 100];
+function pcDomain(shown) {
+  const full = fullDom();
+  if (shown.length === sws.length) return full;
+  const vals = shown.flatMap(s => s.idx.map(ri => pcMode === "place" ? s.e[ri].p : pct(ri, s.e[ri].p)));
+  if (!vals.length) return full;
+  let lo = Math.min(...vals), hi = Math.max(...vals);
+  const minSpan = pcMode === "place" ? 6 : 8;
+  if (hi - lo < minSpan) { const c = (lo + hi) / 2; lo = c - minSpan / 2; hi = c + minSpan / 2; }
+  const pad = (hi - lo) * 0.05;
+  return [Math.max(full[0], lo - pad), Math.min(full[1], hi + pad)];
+}
+const Yv = v => PM.t + (v - dom[0]) / (dom[1] - dom[0]) * pph;
 const yOf = (ri, p) => Yv(pcMode === "place" ? p : pct(ri, p));
 
 const pcAxis = add(pcSvg, "g", { class: "axis" });
@@ -440,7 +484,12 @@ const yTitleL = add(pcAxis, "text", { class: "axis-title", x: 4, y: PM.t - 22 },
 const yTitleR = add(pcAxis, "text", { class: "axis-title", x: PW - 4, y: PM.t - 22, "text-anchor": "end" }, "");
 function pcDrawTicks() {
   pcTicks.replaceChildren();
-  const vals = pcMode === "place" ? [1, ...Array.from({ length: Math.floor(maxN / 10) }, (_, i) => (i + 1) * 10)] : [0, 20, 40, 60, 80, 100];
+  const raw = (dom[1] - dom[0]) / 9, p10 = 10 ** Math.floor(Math.log10(raw));
+  let step = [1, 2, 5, 10].map(m => m * p10).find(m => m >= raw);
+  if (pcMode === "place") step = Math.max(1, Math.round(step));
+  const vals = [];
+  for (let v = Math.ceil(dom[0] / step) * step; v <= dom[1] + 1e-9; v += step) vals.push(v);
+  if (pcMode === "place" && dom[0] <= 1 && vals[0] !== 1) vals.unshift(1);   // always label the winner
   vals.forEach(v => {
     const y = Yv(v), t = pcMode === "place" ? v : v + "%";
     add(pcTicks, "line", { class: "gridline", x1: 34, x2: PW - 34, y1: y, y2: y });
@@ -481,8 +530,13 @@ const pcLayer = add(pcSvg, "g", {});
 });
 
 function pcRender() {
+  const { ticked, shown, needsTick } = pcVisible(), on = new Set(shown);
+  dom = pcDomain(shown);
   pcDrawTicks();
+  pcSvg.classList.toggle("has-fav", ticked.length > 0);
   sws.forEach(s => {
+    s.el.style.display = on.has(s) ? "" : "none";
+    if (!on.has(s)) return;
     s.lines.forEach(({ a, b, ln, hit }) => {
       const at = { x1: Xr(a), y1: yOf(a, s.e[a].p), x2: Xr(b), y2: yOf(b, s.e[b].p) };
       for (const k in at) { ln.setAttribute(k, at[k]); hit.setAttribute(k, at[k]); }
@@ -503,9 +557,20 @@ function pcRender() {
   $("pc-mode-note").textContent = pcMode === "place"
     ? `Raw finish place, winner at the top. Fields differ in size (${races.map(r => r.n).join(R > 2 ? ", " : " and ")} finishers), so a mid-field swimmer can shift a few places with no real change. Switch to "Percent of field" to compare like with like.`
     : `Place scaled to each race's field: 0% (top) is the winner, 100% the last finisher. This removes the effect of different field sizes.`;
+  $("pc-band-wrap").hidden = pcView.show !== "near";
+  $("pc-show").value = pcView.show; $("pc-band").value = pcView.band; $("pc-min").value = pcView.min;
+  let showNote = "";
+  if (needsTick) showNote = ` Tick a swimmer to use "${pcView.show === "near" ? "Similar level to ticked" : "Ticked only"}"; showing everyone until then.`;
+  else if (pcView.show === "near") showNote = ` "Similar level" means an average position within ±${pcView.band}% of the field of a ticked swimmer's average.`;
+  if (shown.length < sws.length) showNote += ` Showing ${shown.length} of ${sws.length} swimmers (ticked swimmers are always shown); the scale is zoomed to fit them.`;
+  $("pc-mode-note").textContent += showNote;
 }
 $("pc-place").onclick = () => { pcMode = "place"; pcRender(); };
 $("pc-pct").onclick = () => { pcMode = "pct"; pcRender(); };
+for (let n = 1; n <= R; n++) $("pc-min").add(new Option(n === 1 ? "Any" : n === R ? `All ${R}` : `${n} or more`, n));
+$("pc-show").onchange = e => { pcView.show = e.target.value; saveView(); pcRender(); };
+$("pc-band").onchange = e => { pcView.band = +e.target.value; saveView(); pcRender(); };
+$("pc-min").onchange = e => { pcView.min = +e.target.value; saveView(); pcRender(); };
 
 function pcTip(s, ev) {
   let h = `<div class="t">${esc(s.n)}</div>`;
